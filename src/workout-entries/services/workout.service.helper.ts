@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PeriodDto } from '~/workout-entries/http/dto/workout.dto';
+import { PeriodQuery } from '~/workout-entries/http/dto/period.query';
 import { RecordPeriodResponse } from '~/workout-entries/http/responses/record-period.response';
 import { RecordPeriodResult } from '~/workout-entries/types/record-period-result.type';
 
 @Injectable()
 export class WorkoutServiceHelper {
   recordPeriod(
-    bounds: PeriodDto,
+    bounds: PeriodQuery,
     result?: RecordPeriodResult
   ): RecordPeriodResponse {
     return {

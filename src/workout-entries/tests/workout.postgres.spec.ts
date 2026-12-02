@@ -35,7 +35,8 @@ describePostgres('Workout logging on PostgreSQL', () => {
   let app: NestExpressApplication;
   let server: Server;
   const schema = `workout_test_${randomUUID().replaceAll('-', '')}`;
-  const url = '/api/v1/users/client';
+  const userId = '01943ea5-07a0-7000-8000-000000000001';
+  const url = `/api/v1/users/${userId}`;
   const entriesUrl = `${url}/workout-entries`;
   const recordsUrl = `${url}/personal-records`;
 
@@ -82,45 +83,99 @@ describePostgres('Workout logging on PostgreSQL', () => {
     }
   });
 
-  it.each([
+  const invalidEntries = [
     { ...bench, date: null },
+    { ...bench, muscleGroup: null },
     { ...bench, date: '2026-12-02T09:30:00' },
     { ...bench, date: '2026-02-30T09:30:00Z' },
     { ...bench, date: '2026-12-02T09:30:00+2460' },
     { ...bench, exerciseName: '   ' },
     { ...bench, exerciseName: '\ud800' },
+    { ...bench, muscleGroup: 'Chest\0' },
     { ...bench, sets: [{ reps: 1, weight: Number.MAX_VALUE, unit: 'kg' }] },
     { ...bench, sets: [] },
     { ...bench, sets: [{ reps: 1, weight: 0, unit: 'oz' }] },
     { ...bench, sets: [{ reps: 0, weight: 0, unit: 'kg' }] },
     { ...bench, sets: [{ reps: 1, weight: -1, unit: 'kg' }] },
-    { ...bench, sets: [{ reps: 1, weight: 1, unit: 'kg', extra: true }] },
+    { ...bench, sets: [{ reps: 1, weight: 1, unit: 'kg', extra: true }] }
+  ];
+  const invalidBodies = [
+    ...invalidEntries.map((entry) => ({ entries: [entry] })),
     { entries: [bench, { ...bench, sets: [] }] },
-    { entries: [bench], extra: true }
-  ])('rejects malformed logging input %#', async (payload) => {
-    await request(server).post(entriesUrl).send(payload).expect(400);
+    { entries: [JSON.stringify(bench)] },
+    { entries: Array.from({ length: 101 }, () => bench) },
+    { entries: [bench], extra: true },
+    [bench],
+    bench
+  ];
+
+  it.each(invalidBodies.map((payload) => ({ payload })))(
+    'rejects malformed logging input %#',
+    async ({ payload }) => {
+      await request(server).post(entriesUrl).send(payload).expect(400);
+    }
+  );
+
+  it('enforces the workout label and retry key length limits', async () => {
+    const label = '🏋'.repeat(200);
+    const oversized = label + 'X';
+    const url = '/api/v1/users/01943ea5-07a0-7000-8000-000000000005';
+    const entriesPath = url + '/workout-entries';
+    const entry = { ...bench, exerciseName: label, muscleGroup: label };
+
+    await request(server)
+      .post(entriesPath)
+      .set('Idempotency-Key', 'x'.repeat(100))
+      .send({ entries: [entry] })
+      .expect(201);
+    await request(server)
+      .post(entriesPath)
+      .send({ entries: [{ ...entry, exerciseName: oversized }] })
+      .expect(400);
+    await request(server)
+      .post(entriesPath)
+      .send({ entries: [{ ...entry, muscleGroup: oversized }] })
+      .expect(400);
+    await request(server)
+      .post(entriesPath)
+      .set('Idempotency-Key', 'x'.repeat(101))
+      .send({ entries: [entry] })
+      .expect(400);
+    await request(server)
+      .get(entriesPath)
+      .query({ exerciseName: oversized })
+      .expect(400);
+    await request(server)
+      .get(url + '/personal-records')
+      .query({ exerciseName: oversized })
+      .expect(400);
   });
 
   it('handles simultaneous retries and independent same-timestamp writes', async () => {
     const post = (): request.Test =>
       request(server).post(entriesUrl).set('Idempotency-Key', 'log-1');
     const [first, second, independent] = await Promise.all([
-      post().send(bench).expect(201),
+      post()
+        .send({ entries: [bench] })
+        .expect(201),
       post()
         .send({ entries: [{ ...bench, date: day }] })
         .expect(201),
-      request(server).post(entriesUrl).send(bench).expect(201)
+      request(server)
+        .post(entriesUrl)
+        .send({ entries: [bench] })
+        .expect(201)
     ]);
     expect(first.body).toEqual(second.body);
     expect(independent.body).not.toEqual(first.body);
     await post()
-      .send({ ...bench, exerciseName: 'Deadlift' })
+      .send({ entries: [{ ...bench, exerciseName: 'Deadlift' }] })
       .expect(409);
     const result = await request(server).get(entriesUrl).expect(200);
     const body = result.body as WorkoutHistoryResponse;
     expect(body.entries).toHaveLength(2);
     expect(body.entries[0]).toMatchObject({
-      userId: 'client',
+      userId,
       date: day,
       sets: [
         { reps: 1, weight: 220, unit: 'lb', weightKg: 99.7903214 },
@@ -132,22 +187,24 @@ describePostgres('Workout logging on PostgreSQL', () => {
 
   it('rolls back a failed batch and its retry claim', async () => {
     await database.query(
-      'ALTER TABLE "WorkoutSet" ADD CONSTRAINT test_weight_check CHECK (weight <> 12345)'
+      'ALTER TABLE "WorkoutSet" ADD CONSTRAINT test_weight_check CHECK (weight <> 999)'
     );
-    const batch = {
-      entries: [
-        bench,
-        { ...bench, sets: [{ reps: 1, weight: 12345, unit: 'kg' }] }
-      ]
-    };
+    const batch = [
+      bench,
+      { ...bench, sets: [{ reps: 1, weight: 999, unit: 'kg' }] }
+    ];
     const post = (): request.Test =>
       request(server)
-        .post('/api/v1/users/atomic/workout-entries')
+        .post(
+          '/api/v1/users/01943ea5-07a0-7000-8000-000000000002/workout-entries'
+        )
         .set('Idempotency-Key', 'atomic');
     try {
-      await post().send(batch).expect(500);
+      await post().send({ entries: batch }).expect(500);
       await request(server)
-        .get('/api/v1/users/atomic/workout-entries')
+        .get(
+          '/api/v1/users/01943ea5-07a0-7000-8000-000000000002/workout-entries'
+        )
         .expect(200, {
           entries: [],
           nextCursor: null,
@@ -158,12 +215,13 @@ describePostgres('Workout logging on PostgreSQL', () => {
         'ALTER TABLE "WorkoutSet" DROP CONSTRAINT test_weight_check'
       );
     }
-    const response = await post().send(batch).expect(201);
+    const response = await post().send({ entries: batch }).expect(201);
     expect((response.body as WorkoutBatchResponse).entries).toHaveLength(2);
   });
 
   it('filters, converts and pages by date and ID across identical timestamps', async () => {
-    const historyEntriesUrl = '/api/v1/users/history/workout-entries';
+    const historyEntriesUrl =
+      '/api/v1/users/01943ea5-07a0-7000-8000-000000000003/workout-entries';
     const earlier = { ...bench, date: '2026-12-01T14:20:00Z' };
     const nearMatch = { ...bench, exerciseName: 'Bench 100xy Press' };
     const otherGroup = { ...bench, muscleGroup: 'Arms' };
@@ -326,16 +384,17 @@ describePostgres('Workout logging on PostgreSQL', () => {
   benchmark(
     'uses bounded query plans with 50,000 entries and 150,000 sets',
     async () => {
+      const benchmarkUserId = '01943ea5-07a0-7000-8000-000000000004';
       await database.query(`
       INSERT INTO "WorkoutEntry" ("userId", date, "exerciseName", "muscleGroup")
-      SELECT 'benchmark', '2026-01-01T00:00:00Z'::timestamptz + i * interval '1 minute',
+      SELECT '${benchmarkUserId}', '2026-01-01T00:00:00Z'::timestamptz + i * interval '1 minute',
         CASE WHEN i % 200 = 0 THEN 'Rare Bench' WHEN i % 10 = 0 THEN 'Squat' ELSE 'Row' END,
         'Back'
       FROM generate_series(1, 50000) AS i;
       INSERT INTO "WorkoutSet" ("entryId", position, reps, unit, weight, "weightKg")
       SELECT id, position, 10, 'kg', 65 + position, 65 + position
       FROM "WorkoutEntry" CROSS JOIN generate_series(0, 2) AS position
-      WHERE "userId" = 'benchmark';
+      WHERE "userId" = '${benchmarkUserId}';
       ANALYZE "WorkoutEntry";
       ANALYZE "WorkoutSet";
     `);
@@ -353,7 +412,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
         console.info(`${label}\n${report}`);
         return report;
       };
-      const historyUrl = '/api/v1/users/benchmark/workout-entries';
+      const historyUrl = `/api/v1/users/${benchmarkUserId}/workout-entries`;
       try {
         console.info(
           `PostgreSQL fixture host: ${cpus()[0].model}; ${cpus().length} logical CPUs; ${Math.round(totalmem() / 2 ** 30)} GiB RAM`
@@ -387,7 +446,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
 
         log.mockClear();
         await request(server)
-          .get('/api/v1/users/benchmark/personal-records')
+          .get(`/api/v1/users/${benchmarkUserId}/personal-records`)
           .query({
             exerciseName: 'Rare Bench',
             from: '2026-02-01T00:00:00Z',
@@ -402,7 +461,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
 
         log.mockClear();
         await request(server)
-          .get('/api/v1/users/benchmark/personal-records')
+          .get(`/api/v1/users/${benchmarkUserId}/personal-records`)
           .query({
             exerciseName: 'Row',
             from: '2026-02-01T00:00:00Z',

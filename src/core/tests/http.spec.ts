@@ -55,8 +55,50 @@ describe('HTTP starter', () => {
 
   it('rejects an empty workout batch', async () => {
     await request(server)
-      .post('/api/v1/users/client/workout-entries')
+      .post(
+        '/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries'
+      )
       .send({ entries: [] })
+      .expect(400);
+  });
+
+  it('validates userId with the shared ID decorator on all workout routes', async () => {
+    const api = '/api/v1/users/client';
+    const entries = api + '/workout-entries';
+    const records = api + '/personal-records';
+    const error = { key: 'id_param_must_be_uuid' };
+    await request(server)
+      .post(entries)
+      .send({
+        entries: [
+          {
+            date: '2026-12-02T09:30:00Z',
+            exerciseName: 'Bench Press',
+            sets: [{ reps: 1, weight: 0, unit: 'kg' }]
+          }
+        ]
+      })
+      .expect(400, error);
+    await request(server).get(entries).expect(400, error);
+    await request(server)
+      .get(records)
+      .query({ exerciseName: 'Bench Press' })
+      .expect(400, error);
+  });
+
+  it('rejects malformed and unknown workout query fields', async () => {
+    const user = '/api/v1/users/01943ea5-07a0-7000-8000-000000000001';
+    await request(server)
+      .get(user + '/workout-entries')
+      .query({ limit: '1e1' })
+      .expect(400);
+    await request(server)
+      .get(user + '/workout-entries')
+      .query({ extra: 'value' })
+      .expect(400);
+    await request(server)
+      .get(user + '/personal-records')
+      .query({ exerciseName: 'Bench Press', unit: 'oz' })
       .expect(400);
   });
 
@@ -95,12 +137,44 @@ describe('HTTP starter', () => {
     ]);
   });
 
-  it('publishes all workout operations and both logging payload shapes', async () => {
+  it('publishes all workout operations and the batch logging payload', async () => {
     const response = await request(server)
       .get('/api/v1/docs/openapi.json')
       .expect(200);
-    const entries = '/api/v1/users/{userId}/workout-entries';
-    const records = '/api/v1/users/{userId}/personal-records';
+    const entries = '/api/v1/users/{id}/workout-entries';
+    const records = '/api/v1/users/{id}/personal-records';
+    expect(response.body).toHaveProperty(
+      ['paths', records, 'get', 'parameters'],
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'exerciseName',
+          in: 'query',
+          required: true
+        }),
+        expect.objectContaining({
+          name: 'compareTo',
+          in: 'query',
+          required: false
+        })
+      ])
+    );
+    expect(response.body).toHaveProperty(
+      ['paths', entries, 'get', 'parameters'],
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'id', in: 'path', required: true }),
+        expect.objectContaining({
+          name: 'limit',
+          in: 'query',
+          required: false,
+          schema: { type: 'integer', default: 50, minimum: 1, maximum: 100 }
+        }),
+        expect.objectContaining({
+          name: 'from',
+          in: 'query',
+          schema: { type: 'string', format: 'date-time' }
+        })
+      ])
+    );
     expect(response.body).toHaveProperty([
       'paths',
       entries,
@@ -130,13 +204,64 @@ describe('HTTP starter', () => {
         'requestBody',
         'content',
         'application/json',
-        'schema',
-        'oneOf'
+        'schema'
       ],
+      { $ref: '#/components/schemas/LoggingBatchDto' }
+    );
+    expect(response.body).toHaveProperty(
+      ['components', 'schemas', 'LoggingBatchDto', 'properties', 'entries'],
+      {
+        type: 'array',
+        minItems: 1,
+        maxItems: 100,
+        items: { $ref: '#/components/schemas/LoggingEntryDto' }
+      }
+    );
+  });
+
+  it('publishes workout response examples in OpenAPI', async () => {
+    const response = await request(server)
+      .get('/api/v1/docs/openapi.json')
+      .expect(200);
+    const schemas = ['components', 'schemas'];
+    expect(response.body).toHaveProperty(
       [
-        { $ref: '#/components/schemas/LoggingEntryDto' },
-        { $ref: '#/components/schemas/LoggingBatchDto' }
-      ]
+        ...schemas,
+        'WorkoutEntryResponse',
+        'properties',
+        'exerciseName',
+        'example'
+      ],
+      'Bench Press'
+    );
+    expect(response.body).toHaveProperty(
+      [...schemas, 'WorkoutSetResponse', 'properties', 'weightKg', 'example'],
+      61.23496995
+    );
+    expect(response.body).toHaveProperty(
+      [
+        ...schemas,
+        'WorkoutHistoryResponse',
+        'properties',
+        'nextCursor',
+        'example'
+      ],
+      null
+    );
+    expect(response.body).toHaveProperty(
+      [...schemas, 'PersonalRecordResponse', 'properties', 'reps', 'example'],
+      8
+    );
+    expect(response.body).toHaveProperty(
+      [
+        ...schemas,
+        'RecordPeriodResponse',
+        'properties',
+        'highestVolumeSet',
+        'example',
+        'value'
+      ],
+      489.87976
     );
   });
 

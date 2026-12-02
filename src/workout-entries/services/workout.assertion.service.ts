@@ -3,40 +3,32 @@ import {
   ConflictException,
   Injectable
 } from '@nestjs/common';
-import { z } from 'zod';
+import { isUUID, maxLength } from 'class-validator';
 import { createHash } from 'node:crypto';
-import {
-  HistoryDto,
-  workoutTimestampSchema
-} from '~/workout-entries/http/dto/workout.dto';
+import { isAllowedString } from '~/core/decorators/is-allowed-string.decorator';
+import { MAX_IDEMPOTENCY_KEY_LENGTH } from '~/workout-entries/constants/workout.constant';
+import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
+import { normalizeWorkoutTimestamp } from '~/workout-entries/http/dto/workout-validation.decorator';
 import { WorkoutCursor } from '~/workout-entries/types/workout-cursor.type';
-
-const cursorSchema = z
-  .object({
-    date: workoutTimestampSchema,
-    id: z.string().uuid(),
-    scope: z.string()
-  })
-  .strict();
 
 @Injectable()
 export class WorkoutAssertionService {
-  parse<Value>(
-    schema: z.ZodType<Value, z.ZodTypeDef, unknown>,
-    input: unknown
-  ): Value {
-    const result = schema.safeParse(input);
-    if (!result.success) {
-      throw new BadRequestException(
-        result.error.issues.map(({ path, message }) =>
-          path.length ? `${path.join('.')}: ${message}` : message
-        )
-      );
+  readRetryKey(key?: string): string | undefined {
+    if (key === undefined) return undefined;
+
+    const trimmed = key.trim();
+    if (
+      !trimmed ||
+      !isAllowedString(trimmed) ||
+      !maxLength(trimmed, MAX_IDEMPOTENCY_KEY_LENGTH)
+    ) {
+      throw new BadRequestException('invalid_idempotency_key');
     }
-    return result.data;
+
+    return trimmed;
   }
 
-  cursorScope(userId: string, filters: HistoryDto): string {
+  cursorScope(userId: string, filters: HistoryQuery): string {
     const { from, to, exerciseName, muscleGroup, unit } = filters;
     return createHash('sha256')
       .update(
@@ -49,9 +41,20 @@ export class WorkoutAssertionService {
     const bytes = Buffer.from(token, 'base64url');
     try {
       const decoded: unknown = JSON.parse(bytes.toString('utf8'));
-      const cursor = cursorSchema.parse(decoded);
-      if (cursor.scope === scope && bytes.toString('base64url') === token) {
-        return cursor;
+      if (
+        decoded !== null &&
+        typeof decoded === 'object' &&
+        'date' in decoded &&
+        'id' in decoded &&
+        'scope' in decoded &&
+        Object.keys(decoded).length === 3 &&
+        decoded.scope === scope &&
+        typeof decoded.id === 'string' &&
+        isUUID(decoded.id) &&
+        bytes.toString('base64url') === token
+      ) {
+        const date = normalizeWorkoutTimestamp(decoded.date);
+        if (date !== undefined) return { date, id: decoded.id, scope };
       }
     } catch {
       throw new BadRequestException('invalid_cursor');

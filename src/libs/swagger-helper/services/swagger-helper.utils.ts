@@ -101,20 +101,19 @@ export const getRequestBody = (
   return requestBody;
 };
 
-export const getSchemaReference = (
+export const getSchemaReferences = (
   schema?: SchemaObject | ReferenceObject
-): string | undefined => {
-  if (!schema) {
-    return undefined;
-  }
-  if ('$ref' in schema) {
-    return schema.$ref;
-  }
-  if (schema.items && '$ref' in schema.items) {
-    return schema.items.$ref;
-  }
+): string[] => {
+  if (!schema) return [];
+  if ('$ref' in schema) return [schema.$ref];
 
-  return undefined;
+  return [
+    ...getSchemaReferences(schema.items),
+    ...(schema.allOf ?? []).flatMap(getSchemaReferences),
+    ...(schema.anyOf ?? []).flatMap(getSchemaReferences),
+    ...(schema.oneOf ?? []).flatMap(getSchemaReferences),
+    ...Object.values(schema.properties ?? {}).flatMap(getSchemaReferences)
+  ];
 };
 
 const isOperationObject = (

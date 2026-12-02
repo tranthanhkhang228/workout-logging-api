@@ -4,8 +4,6 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import {
   OpenAPIObject,
-  ReferenceObject,
-  SchemaObject,
   SecurityRequirementObject
 } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import helmet from 'helmet';
@@ -19,7 +17,7 @@ import {
   ExposedSchemaMap,
   getDocumentRouters,
   getRequestBody,
-  getSchemaReference,
+  getSchemaReferences,
   getSchemas,
   NestContainerLike
 } from './swagger-helper.utils';
@@ -302,11 +300,8 @@ export class SwaggerHelper {
   ): void {
     const nestedSchemas: ExposedSchemaMap = {};
     for (const schema of Object.values(getSchemas(publicDocument))) {
-      if ('$ref' in schema) {
-        continue;
-      }
-      for (const propertySchema of Object.values(schema.properties ?? {})) {
-        const schemaName = this.getSchemaNameFromSchemaObject(propertySchema);
+      for (const ref of getSchemaReferences(schema)) {
+        const schemaName = ref.split('/').pop();
         if (
           schemaName &&
           !getSchemas(publicDocument)[schemaName] &&
@@ -326,13 +321,6 @@ export class SwaggerHelper {
     }
   }
 
-  private getSchemaNameFromSchemaObject(
-    schema: SchemaObject | ReferenceObject
-  ): string | undefined {
-    const ref = getSchemaReference(schema);
-    return ref?.split('/').pop();
-  }
-
   private checkDocumentUseSchema(
     publicDocument: OpenAPIObject,
     schemaName: string
@@ -340,8 +328,8 @@ export class SwaggerHelper {
     for (const router of getDocumentRouters(publicDocument)) {
       const requestBody = getRequestBody(router.action);
       for (const mediaType of Object.values(requestBody?.content ?? {})) {
-        const ref = getSchemaReference(mediaType.schema);
-        if (ref?.endsWith(`/${schemaName}`)) {
+        const refs = getSchemaReferences(mediaType.schema);
+        if (refs.includes(`#/components/schemas/${schemaName}`)) {
           return true;
         }
       }
@@ -350,10 +338,10 @@ export class SwaggerHelper {
         if (!response || '$ref' in response) {
           continue;
         }
-        const ref = getSchemaReference(
+        const refs = getSchemaReferences(
           response.content?.['application/json']?.schema
         );
-        if (ref?.endsWith(`/${schemaName}`)) {
+        if (refs.includes(`#/components/schemas/${schemaName}`)) {
           return true;
         }
       }

@@ -1,11 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import {
-  HistoryDto,
-  RecordsDto,
-  WorkoutEntryDto
-} from '~/workout-entries/http/dto/workout.dto';
+import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
+import { RecordsQuery } from '~/workout-entries/http/dto/records.query';
+import { LoggingEntryDto } from '~/workout-entries/http/dto/logging-entry.dto';
 import { PersonalRecordsResponse } from '~/workout-entries/http/responses/personal-records.response';
 import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
 import { WorkoutHistoryResponse } from '~/workout-entries/http/responses/workout-history.response';
@@ -28,7 +26,7 @@ export class WorkoutService {
 
   async log(
     userId: string,
-    entries: WorkoutEntryDto[],
+    entries: LoggingEntryDto[],
     key?: string
   ): Promise<WorkoutBatchResponse> {
     return this.dataSource.transaction('READ COMMITTED', async (manager) => {
@@ -52,7 +50,7 @@ export class WorkoutService {
 
   async history(
     userId: string,
-    filters: HistoryDto
+    filters: HistoryQuery
   ): Promise<WorkoutHistoryResponse> {
     const scope = this.assertions.cursorScope(userId, filters);
     const cursor = filters.cursor
@@ -79,7 +77,7 @@ export class WorkoutService {
 
   async records(
     userId: string,
-    filters: RecordsDto
+    filters: RecordsQuery
   ): Promise<PersonalRecordsResponse> {
     const results = await this.personalRecords.records(userId, filters);
     const { compareFrom, compareTo, unit } = filters;

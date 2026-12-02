@@ -4,10 +4,8 @@ import { generateId } from '~/core/helpers/id.helper';
 import { POUNDS_TO_KG } from '~/workout-entries/constants/workout.constant';
 import { WorkoutEntryEntity } from '~/workout-entries/entities/workout-entry.entity';
 import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
-import {
-  HistoryDto,
-  WorkoutEntryDto
-} from '~/workout-entries/http/dto/workout.dto';
+import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
+import { LoggingEntryDto } from '~/workout-entries/http/dto/logging-entry.dto';
 import { WorkoutEntryResponse } from '~/workout-entries/http/responses/workout-entry.response';
 import { WorkoutCursor } from '~/workout-entries/types/workout-cursor.type';
 import { WorkoutPage } from '~/workout-entries/types/workout-page.type';
@@ -17,7 +15,7 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
   async logEntries(
     manager: EntityManager,
     userId: string,
-    entries: WorkoutEntryDto[]
+    entries: LoggingEntryDto[]
   ): Promise<WorkoutEntryResponse[]> {
     const batch = entries.map((entry) => ({
       ...entry,
@@ -61,7 +59,7 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
 
   async history(
     userId: string,
-    filters: HistoryDto,
+    filters: HistoryQuery,
     cursor?: WorkoutCursor
   ): Promise<WorkoutPage> {
     const { from, to, exerciseName, muscleGroup, limit, unit } = filters;

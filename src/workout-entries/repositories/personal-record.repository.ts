@@ -1,14 +1,14 @@
 import { BaseRepository, CustomRepository } from '~/libs/typeorm-helper';
 import { POUNDS_TO_KG } from '~/workout-entries/constants/workout.constant';
 import { WorkoutSetEntity } from '~/workout-entries/entities/workout-set.entity';
-import { RecordsDto } from '~/workout-entries/http/dto/workout.dto';
+import { RecordsQuery } from '~/workout-entries/http/dto/records.query';
 import { RecordPeriodResult } from '~/workout-entries/types/record-period-result.type';
 
 @CustomRepository(WorkoutSetEntity)
 export class PersonalRecordRepository extends BaseRepository<WorkoutSetEntity> {
   async records(
     userId: string,
-    query: RecordsDto
+    query: RecordsQuery
   ): Promise<RecordPeriodResult[]> {
     const { exerciseName, from, to, compareFrom, compareTo, unit } = query;
     const periods = [

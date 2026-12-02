@@ -60,29 +60,27 @@ Husky runs `yarn check` before a commit and validates the message with commitlin
 
 ## Workout logging
 
-Supply the client ID in the URL. These endpoints do not require authentication.
-The request body for logging can be a single entry or a bulk object. A bulk
-request accepts up to 100 entries, each with 1 to 100 ordered sets. Weight must be
-between 0 and 1e298, inclusive, so converted weights and PR metrics fit in JSON
-numbers even at the maximum rep count. Identifiers, retry keys, exercise names,
-and muscle-group labels are limited to 512 UTF-8 bytes after trimming.
+Supply the client UUID in the URL. These endpoints do not require authentication.
+Send a JSON object with an `entries` array of 1 to 100 entries. Each entry has
+1 to 100 ordered sets. Each set accepts 1 to 100 reps and a weight from 0 to
+1,000 in the supplied unit. Exercise names and muscle-group labels are limited
+to 200 characters after trimming. Retry keys are limited to 100 characters.
 
 ```sh
-curl -X POST http://localhost:3001/api/v1/users/client-123/workout-entries \
+curl -X POST http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: client-123-session-01' \
-  -d '{"date":"2026-12-02T09:30:00+07:00","exerciseName":"Bench Press","muscleGroup":"Chest","sets":[{"reps":8,"weight":135,"unit":"lb"}]}'
+  -d '{"entries":[{"date":"2026-12-02T09:30:00+07:00","exerciseName":"Bench Press","muscleGroup":"Chest","sets":[{"reps":8,"weight":135,"unit":"lb"}]}]}'
 ```
 
-For bulk logging, wrap entry objects in `{"entries":[...]}`. All entries and
-sets commit together. Reuse an optional `Idempotency-Key` with the same
+All entries and sets in the array commit together. Reuse an optional `Idempotency-Key` with the same
 client and normalized payload to recover the original `201` response after a
 retry. Reuse with a different payload returns `409`. Independent submissions
 can share a user, date, and exercise.
 
 ```sh
-curl 'http://localhost:3001/api/v1/users/client-123/workout-entries?exerciseName=bench&muscleGroup=Chest&unit=kg&limit=50'
-curl 'http://localhost:3001/api/v1/users/client-123/personal-records?exerciseName=Bench%20Press&from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z&compareFrom=2026-11-01T00:00:00Z&compareTo=2026-12-01T00:00:00Z'
+curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries?exerciseName=bench&muscleGroup=Chest&unit=kg&limit=50'
+curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/personal-records?exerciseName=Bench%20Press&from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z&compareFrom=2026-11-01T00:00:00Z&compareTo=2026-12-01T00:00:00Z'
 ```
 
 History uses a case-insensitive literal substring for the exercise filter and
