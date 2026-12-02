@@ -1,4 +1,4 @@
-import { RecordPeriodResponse } from '../http/responses/record-period.response';
+import { RecordPeriodResponse } from '~/workout-entries/http/responses/record-period.response';
 
 export type RecordPeriodResult = Omit<
   RecordPeriodResponse,

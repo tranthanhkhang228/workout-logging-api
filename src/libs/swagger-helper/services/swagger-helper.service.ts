@@ -11,8 +11,8 @@ import {
 import helmet from 'helmet';
 import { apiReference } from '@scalar/nestjs-api-reference';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { SWAGGER_CONSTANTS } from '../constants/swagger-constants';
-import { SwaggerInitialization } from '../types/swagger-initialization.type';
+import { SWAGGER_CONSTANTS } from '~/libs/swagger-helper/constants/swagger-constants';
+import { SwaggerInitialization } from '~/libs/swagger-helper/types/swagger-initialization.type';
 import {
   ControllerWrapper,
   ensureComponents,

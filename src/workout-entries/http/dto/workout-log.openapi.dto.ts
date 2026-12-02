@@ -3,8 +3,8 @@ import {
   MAX_BATCH_SIZE,
   MAX_SET_COUNT,
   MAX_WEIGHT
-} from '../../constants/workout.constant';
-import { WeightUnitEnum } from '../../enums/weight-unit.enum';
+} from '~/workout-entries/constants/workout.constant';
+import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 
 class LoggingSetDto {
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647, example: 8 })

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { PeriodDto } from '../http/dto/workout.dto';
-import { RecordPeriodResponse } from '../http/responses/record-period.response';
-import { RecordPeriodResult } from '../types/record-period-result.type';
+import { PeriodDto } from '~/workout-entries/http/dto/workout.dto';
+import { RecordPeriodResponse } from '~/workout-entries/http/responses/record-period.response';
+import { RecordPeriodResult } from '~/workout-entries/types/record-period-result.type';
 
 @Injectable()
 export class WorkoutServiceHelper {

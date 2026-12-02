@@ -1,16 +1,16 @@
 import { Column, Entity } from 'typeorm';
-import { BaseEntity } from '../../core/entities/base.entity';
-import { WorkoutBatchResponse } from '../http/responses/workout-batch.response';
+import { BaseEntity } from '~/core/entities/base.entity';
+import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
 
-@Entity('workout_requests')
+@Entity('WorkoutRequest')
 export class WorkoutRequestEntity extends BaseEntity {
-  @Column({ name: 'user_id', type: 'text' })
+  @Column({ type: 'text' })
   userId: string;
 
-  @Column({ name: 'retry_key', type: 'text' })
+  @Column({ type: 'text' })
   retryKey: string;
 
-  @Column({ name: 'request_hash', type: 'text' })
+  @Column({ type: 'text' })
   requestHash: string;
 
   @Column({ type: 'jsonb', nullable: true })

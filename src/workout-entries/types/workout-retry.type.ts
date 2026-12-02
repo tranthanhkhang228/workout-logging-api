@@ -1,4 +1,4 @@
-import { WorkoutBatchResponse } from '../http/responses/workout-batch.response';
+import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
 
 export type WorkoutRetry = {
   requestHash: string;

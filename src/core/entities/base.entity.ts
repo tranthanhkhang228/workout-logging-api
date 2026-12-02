@@ -1,10 +1,10 @@
-import { BaseEntity as AbstractEntity } from '../../libs/typeorm-helper';
+import { BaseEntity as AbstractEntity } from '~/libs/typeorm-helper';
 import {
   CreateDateColumn,
   PrimaryGeneratedColumn,
   UpdateDateColumn
 } from 'typeorm';
-import { TimestampTransformer } from '../transformers/timestamp.transformer';
+import { TimestampTransformer } from '~/core/transformers/timestamp.transformer';
 
 export abstract class BaseEntity extends AbstractEntity {
   @PrimaryGeneratedColumn('uuid')

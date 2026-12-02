@@ -1,5 +1,5 @@
 import { config as loadDotEnv } from 'dotenv';
-import { parse, z } from '../libs/env-parser';
+import { parse, z } from '~/libs/env-parser';
 
 loadDotEnv({ quiet: true });
 

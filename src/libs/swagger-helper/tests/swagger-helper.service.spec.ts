@@ -4,9 +4,9 @@ import {
   OpenAPIObject,
   SecurityRequirementObject
 } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
-import { ApiPublic } from '../decorators/api-public.decorator';
-import { SwaggerHelper } from '../services/swagger-helper.service';
-import { SwaggerInitialization } from '../types/swagger-initialization.type';
+import { ApiPublic } from '~/libs/swagger-helper/decorators/api-public.decorator';
+import { SwaggerHelper } from '~/libs/swagger-helper/services/swagger-helper.service';
+import { SwaggerInitialization } from '~/libs/swagger-helper/types/swagger-initialization.type';
 
 class ExampleController {
   @ApiPublic()

@@ -8642,6 +8642,7 @@ __metadata:
     supertest: "npm:7.1.4"
     ts-jest: "npm:29.4.5"
     ts-node: "npm:10.9.2"
+    tsconfig-paths: "npm:4.2.0"
     typeorm: "npm:0.3.28"
     typescript: "npm:5.9.3"
     typescript-eslint: "npm:8.48.0"

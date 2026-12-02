@@ -26,24 +26,24 @@ import { ApiPublicController } from '~/libs/swagger-helper/decorators/api-public
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE
-} from '../../constants/workout.constant';
-import { WeightUnitEnum } from '../../enums/weight-unit.enum';
-import { WorkoutAssertionService } from '../../services/workout.assertion.service';
-import { WorkoutService } from '../../services/workout.service';
+} from '~/workout-entries/constants/workout.constant';
+import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
+import { WorkoutAssertionService } from '~/workout-entries/services/workout.assertion.service';
+import { WorkoutService } from '~/workout-entries/services/workout.service';
 import {
   historySchema,
   loggingSchema,
   recordsSchema,
   retryKeySchema,
   userIdSchema
-} from '../dto/workout.dto';
+} from '~/workout-entries/http/dto/workout.dto';
 import {
   LoggingBatchDto,
   LoggingEntryDto
-} from '../dto/workout-log.openapi.dto';
-import { PersonalRecordsResponse } from '../responses/personal-records.response';
-import { WorkoutBatchResponse } from '../responses/workout-batch.response';
-import { WorkoutHistoryResponse } from '../responses/workout-history.response';
+} from '~/workout-entries/http/dto/workout-log.openapi.dto';
+import { PersonalRecordsResponse } from '~/workout-entries/http/responses/personal-records.response';
+import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
+import { WorkoutHistoryResponse } from '~/workout-entries/http/responses/workout-history.response';
 
 @ApiTags('Workout logging')
 @ApiPublicController<WorkoutController>()

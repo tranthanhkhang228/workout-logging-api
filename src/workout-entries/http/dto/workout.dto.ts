@@ -5,8 +5,8 @@ import {
   MAX_PAGE_SIZE,
   MAX_SET_COUNT,
   MAX_WEIGHT
-} from '../../constants/workout.constant';
-import { WeightUnitEnum } from '../../enums/weight-unit.enum';
+} from '~/workout-entries/constants/workout.constant';
+import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 
 const validText = (value: string): boolean =>
   value.trim().length > 0 &&

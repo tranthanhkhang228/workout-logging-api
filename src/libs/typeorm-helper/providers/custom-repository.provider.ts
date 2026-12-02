@@ -1,8 +1,8 @@
 import { Provider } from '@nestjs/common';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { getCustomRepositoryEntity } from '../decorators/custom-repository.decorator';
-import { CustomRepositoryType } from '../types/custom-repository.type';
+import { getCustomRepositoryEntity } from '~/libs/typeorm-helper/decorators/custom-repository.decorator';
+import { CustomRepositoryType } from '~/libs/typeorm-helper/types/custom-repository.type';
 
 export const createCustomRepositoryProvider = (
   repositoryClass: CustomRepositoryType

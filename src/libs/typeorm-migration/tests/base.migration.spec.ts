@@ -1,6 +1,6 @@
 import { QueryRunner, TableColumn, TableForeignKey, TableIndex } from 'typeorm';
-import { BaseMigration } from '../migrations/base.migration';
-import { BaseTable } from '../migrations/base.table';
+import { BaseMigration } from '~/libs/typeorm-migration/migrations/base.migration';
+import { BaseTable } from '~/libs/typeorm-migration/migrations/base.table';
 
 class TestMigration extends BaseMigration {
   readonly runner = {

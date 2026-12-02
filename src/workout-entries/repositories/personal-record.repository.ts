@@ -1,8 +1,8 @@
 import { BaseRepository, CustomRepository } from '~/libs/typeorm-helper';
-import { POUNDS_TO_KG } from '../constants/workout.constant';
-import { WorkoutSetEntity } from '../entities/workout-set.entity';
-import { RecordsDto } from '../http/dto/workout.dto';
-import { RecordPeriodResult } from '../types/record-period-result.type';
+import { POUNDS_TO_KG } from '~/workout-entries/constants/workout.constant';
+import { WorkoutSetEntity } from '~/workout-entries/entities/workout-set.entity';
+import { RecordsDto } from '~/workout-entries/http/dto/workout.dto';
+import { RecordPeriodResult } from '~/workout-entries/types/record-period-result.type';
 
 @CustomRepository(WorkoutSetEntity)
 export class PersonalRecordRepository extends BaseRepository<WorkoutSetEntity> {
@@ -24,26 +24,26 @@ export class PersonalRecordRepository extends BaseRepository<WorkoutSetEntity> {
           AS bounds(start_date, end_date, period)
         CROSS JOIN LATERAL (
           WITH candidates AS MATERIALIZED (
-            SELECT entry.id, entry.date, set.reps, set.weight_kg, set.position
-            FROM workout_entries AS entry
-            JOIN workout_sets AS set ON set.entry_id = entry.id
-            WHERE entry.user_id = $1 AND lower(entry.exercise_name) = lower($2)
+            SELECT entry.id, entry.date, set.reps, set."weightKg", set.position
+            FROM "WorkoutEntry" AS entry
+            JOIN "WorkoutSet" AS set ON set."entryId" = entry.id
+            WHERE entry."userId" = $1 AND lower(entry."exerciseName") = lower($2)
               AND entry.date >= coalesce(start_date, '-infinity'::timestamptz)
               AND entry.date < coalesce(end_date, 'infinity'::timestamptz)
           )
-          (SELECT 1 AS metric, weight_kg AS score, candidates.* FROM candidates
+          (SELECT 1 AS metric, "weightKg" AS score, candidates.* FROM candidates
             ORDER BY score DESC, date, id, position LIMIT 1)
           UNION ALL
-          (SELECT 2 AS metric, weight_kg * reps AS score, candidates.* FROM candidates
+          (SELECT 2 AS metric, "weightKg" * reps AS score, candidates.* FROM candidates
             ORDER BY score DESC, date, id, position LIMIT 1)
           UNION ALL
-          (SELECT 3 AS metric, weight_kg * (30::numeric + reps) AS score, candidates.* FROM candidates
+          (SELECT 3 AS metric, "weightKg" * (30::numeric + reps) AS score, candidates.* FROM candidates
             ORDER BY score DESC, date, id, position LIMIT 1)
         ) AS winner
       ), formatted AS (
         SELECT period, metric, jsonb_build_object(
           'value', round(round(score, 30) / (units.factor * CASE WHEN metric = 3 THEN 30 ELSE 1 END), 6),
-          'weight', round(round(weight_kg, 30) / units.factor, 6),
+          'weight', round(round("weightKg", 30) / units.factor, 6),
           'reps', reps,
           'date', to_char(date AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
           'entryId', id

@@ -1,22 +1,34 @@
-import { BaseMigration } from '../../../libs/typeorm-migration';
+import { TableUnique } from 'typeorm';
+import { BaseMigration } from '~/libs/typeorm-migration';
 
 export class CreateWorkoutRequest1796222891000 extends BaseMigration {
   async run(): Promise<void> {
-    await this.execute(`
-      CREATE TABLE workout_requests (
-        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "createdAt" timestamptz NOT NULL DEFAULT now(),
-        "updatedAt" timestamptz NOT NULL DEFAULT now(),
-        user_id text NOT NULL,
-        retry_key text NOT NULL,
-        request_hash text NOT NULL,
-        response jsonb,
-        CONSTRAINT "UQ_workout_requests_user_id_retry_key" UNIQUE (user_id, retry_key)
-      );
-    `);
+    await this.create('WorkoutRequest', (table) => {
+      table.primaryUuid('id', { default: 'gen_random_uuid()' });
+      table.baseTime();
+      table.text('userId');
+      table.text('retryKey');
+      table.text('requestHash');
+      table.jsonb('response').nullable();
+    });
+    await this.addConstraints();
   }
 
   async rollback(): Promise<void> {
-    await this.drop('workout_requests');
+    await this.drop('WorkoutRequest');
+  }
+
+  private async addConstraints(): Promise<void> {
+    await this.addUniqueKeys();
+  }
+
+  private async addUniqueKeys(): Promise<void> {
+    await this.queryRunner.createUniqueConstraint(
+      'WorkoutRequest',
+      new TableUnique({
+        name: 'UQ_WorkoutRequest_userId_retryKey',
+        columnNames: ['userId', 'retryKey']
+      })
+    );
   }
 }

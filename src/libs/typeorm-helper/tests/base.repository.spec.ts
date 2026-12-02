@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { EntityNotFoundError, type EntityManager } from 'typeorm';
-import { BaseRepository } from '../repositories/base.repository';
+import { BaseRepository } from '~/libs/typeorm-helper/repositories/base.repository';
 
 type WorkoutEntry = { id: string };
 

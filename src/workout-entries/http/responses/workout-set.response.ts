@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { WeightUnitEnum } from '../../enums/weight-unit.enum';
+import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 
 export class WorkoutSetResponse {
   @ApiProperty({ minimum: 1 })

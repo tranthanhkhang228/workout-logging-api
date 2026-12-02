@@ -39,7 +39,9 @@ Scalar loads its pinned browser bundle from jsDelivr. The OpenAPI JSON is served
 
 ## Migrations
 
-TypeORM schema synchronization is disabled. Use relative imports in migrations so the TypeORM CLI can load them directly. After adding an entity or changing its mapping, generate a migration against the development database. Review it before running it.
+See [database conventions](docs/database-conventions.md) for entity, column, and migration rules.
+
+TypeORM schema synchronization is disabled. The TypeORM CLI resolves `~/` imports through the TypeScript configuration. Review migrations against the development database before running them.
 
 ```sh
 yarn migration:create src/database/migrations/Example
@@ -48,7 +50,7 @@ yarn migration:run
 yarn migration:revert
 ```
 
-Use `migration:create` for a handwritten migration and `migration:generate` to compare the entity metadata with the live schema. The starter ships without a database schema, so generation requires adding an entity or changing an existing mapping.
+Use `migration:create` for a handwritten migration and `migration:generate` to compare the entity metadata with the live schema.
 
 ## Checks
 

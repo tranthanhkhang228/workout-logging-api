@@ -5,13 +5,13 @@ import {
   HistoryDto,
   RecordsDto,
   WorkoutEntryDto
-} from '../http/dto/workout.dto';
-import { PersonalRecordsResponse } from '../http/responses/personal-records.response';
-import { WorkoutBatchResponse } from '../http/responses/workout-batch.response';
-import { WorkoutHistoryResponse } from '../http/responses/workout-history.response';
-import { PersonalRecordRepository } from '../repositories/personal-record.repository';
-import { WorkoutEntryRepository } from '../repositories/workout-entry.repository';
-import { WorkoutRequestRepository } from '../repositories/workout-request.repository';
+} from '~/workout-entries/http/dto/workout.dto';
+import { PersonalRecordsResponse } from '~/workout-entries/http/responses/personal-records.response';
+import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
+import { WorkoutHistoryResponse } from '~/workout-entries/http/responses/workout-history.response';
+import { PersonalRecordRepository } from '~/workout-entries/repositories/personal-record.repository';
+import { WorkoutEntryRepository } from '~/workout-entries/repositories/workout-entry.repository';
+import { WorkoutRequestRepository } from '~/workout-entries/repositories/workout-request.repository';
 import { WorkoutAssertionService } from './workout.assertion.service';
 import { WorkoutServiceHelper } from './workout.service.helper';
 

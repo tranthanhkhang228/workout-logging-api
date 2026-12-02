@@ -10,8 +10,8 @@ import { AppModule } from '~/app.module';
 import { getDatabaseConfig } from '~/config/database.config';
 import { trimDataConfig } from '~/config/trim-data.config';
 import { validateConfig } from '~/config/validate.config';
-import { WorkoutBatchResponse } from '../http/responses/workout-batch.response';
-import { WorkoutHistoryResponse } from '../http/responses/workout-history.response';
+import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
+import { WorkoutHistoryResponse } from '~/workout-entries/http/responses/workout-history.response';
 
 const describePostgres =
   process.env.WORKOUT_POSTGRES_TEST === '1' ? describe : describe.skip;
@@ -132,7 +132,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
 
   it('rolls back a failed batch and its retry claim', async () => {
     await database.query(
-      'ALTER TABLE workout_sets ADD CONSTRAINT test_weight_check CHECK (weight <> 12345)'
+      'ALTER TABLE "WorkoutSet" ADD CONSTRAINT test_weight_check CHECK (weight <> 12345)'
     );
     const batch = {
       entries: [
@@ -155,7 +155,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
         });
     } finally {
       await database.query(
-        'ALTER TABLE workout_sets DROP CONSTRAINT test_weight_check'
+        'ALTER TABLE "WorkoutSet" DROP CONSTRAINT test_weight_check'
       );
     }
     const response = await post().send(batch).expect(201);
@@ -327,17 +327,17 @@ describePostgres('Workout logging on PostgreSQL', () => {
     'uses bounded query plans with 50,000 entries and 150,000 sets',
     async () => {
       await database.query(`
-      INSERT INTO workout_entries (user_id, date, exercise_name, muscle_group)
+      INSERT INTO "WorkoutEntry" ("userId", date, "exerciseName", "muscleGroup")
       SELECT 'benchmark', '2026-01-01T00:00:00Z'::timestamptz + i * interval '1 minute',
         CASE WHEN i % 200 = 0 THEN 'Rare Bench' WHEN i % 10 = 0 THEN 'Squat' ELSE 'Row' END,
         'Back'
       FROM generate_series(1, 50000) AS i;
-      INSERT INTO workout_sets (entry_id, position, reps, unit, weight, weight_kg)
+      INSERT INTO "WorkoutSet" ("entryId", position, reps, unit, weight, "weightKg")
       SELECT id, position, 10, 'kg', 65 + position, 65 + position
-      FROM workout_entries CROSS JOIN generate_series(0, 2) AS position
-      WHERE user_id = 'benchmark';
-      ANALYZE workout_entries;
-      ANALYZE workout_sets;
+      FROM "WorkoutEntry" CROSS JOIN generate_series(0, 2) AS position
+      WHERE "userId" = 'benchmark';
+      ANALYZE "WorkoutEntry";
+      ANALYZE "WorkoutSet";
     `);
 
       const log = jest.spyOn(database.logger, 'logQuery');
@@ -370,8 +370,8 @@ describePostgres('Workout logging on PostgreSQL', () => {
           .query({ to: '2026-01-02T00:00:00Z', cursor: page.nextCursor })
           .expect(200);
         expect(
-          await explain('Late history page', /SELECT id FROM workout_entries/)
-        ).toContain('IDX_workout_entries_user_id_date_id');
+          await explain('Late history page', /SELECT id FROM "WorkoutEntry"/)
+        ).toContain('IDX_WorkoutEntry_userId_date_id');
         expect(
           await explain('Hydrate returned page', /WITH ORDINALITY AS page/)
         ).toMatch(/actual .*rows=50/);
@@ -382,8 +382,8 @@ describePostgres('Workout logging on PostgreSQL', () => {
           .query({ exerciseName: 'are ben' })
           .expect(200);
         expect(
-          await explain('Substring history', /SELECT id FROM workout_entries/)
-        ).toContain('IDX_workout_entries_exercise_trigram');
+          await explain('Substring history', /SELECT id FROM "WorkoutEntry"/)
+        ).toContain('IDX_WorkoutEntry_exercise_trigram');
 
         log.mockClear();
         await request(server)
@@ -397,7 +397,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
           })
           .expect(200);
         expect(await explain('Two-period PRs', /WITH winners AS/)).toContain(
-          'IDX_workout_entries_exercise_lookup'
+          'IDX_WorkoutEntry_exercise_lookup'
         );
 
         log.mockClear();

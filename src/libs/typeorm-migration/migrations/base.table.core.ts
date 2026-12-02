@@ -238,6 +238,12 @@ export class BaseTableCore {
     return column;
   }
 
+  numeric(name: string, options?: Partial<TableColumnOptions>): BaseColumn {
+    const column = this.getColumnValue({ name, type: 'numeric' }, options);
+    this.columns.push(column);
+    return column;
+  }
+
   decimal(
     name: string,
     precision = 10,

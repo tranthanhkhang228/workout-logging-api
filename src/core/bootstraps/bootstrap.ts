@@ -12,7 +12,7 @@ import { getCorsConfig } from '~/config/security.config';
 import { trimDataConfig } from '~/config/trim-data.config';
 import { validateConfig } from '~/config/validate.config';
 import { SwaggerHelper } from '~/libs/swagger-helper';
-import { APP_REQUEST_JSON_LIMIT } from '../constants/app.constant';
+import { APP_REQUEST_JSON_LIMIT } from '~/core/constants/app.constant';
 
 declare const module: {
   hot?: { accept(): void; dispose(callback: () => void): void };

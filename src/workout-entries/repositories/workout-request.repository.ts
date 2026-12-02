@@ -1,9 +1,9 @@
 import { EntityManager } from 'typeorm';
 import { generateId } from '~/core/helpers/id.helper';
 import { BaseRepository, CustomRepository } from '~/libs/typeorm-helper';
-import { WorkoutRequestEntity } from '../entities/workout-request.entity';
-import { WorkoutBatchResponse } from '../http/responses/workout-batch.response';
-import { WorkoutRetry } from '../types/workout-retry.type';
+import { WorkoutRequestEntity } from '~/workout-entries/entities/workout-request.entity';
+import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
+import { WorkoutRetry } from '~/workout-entries/types/workout-retry.type';
 
 @CustomRepository(WorkoutRequestEntity)
 export class WorkoutRequestRepository extends BaseRepository<WorkoutRequestEntity> {
@@ -15,9 +15,9 @@ export class WorkoutRequestRepository extends BaseRepository<WorkoutRequestEntit
   ): Promise<WorkoutRetry> {
     await manager.query(
       `
-      INSERT INTO workout_requests (id, user_id, retry_key, request_hash)
+      INSERT INTO "WorkoutRequest" (id, "userId", "retryKey", "requestHash")
       VALUES ($1, $2, $3, $4)
-      ON CONFLICT (user_id, retry_key) DO NOTHING
+      ON CONFLICT ("userId", "retryKey") DO NOTHING
     `,
       [generateId(), userId, key, hash]
     );
@@ -25,8 +25,8 @@ export class WorkoutRequestRepository extends BaseRepository<WorkoutRequestEntit
     // In READ COMMITTED this statement sees the winning transaction after the insert waits.
     const [retry] = await manager.query<WorkoutRetry[]>(
       `
-      SELECT request_hash AS "requestHash", response FROM workout_requests
-      WHERE user_id = $1 AND retry_key = $2
+      SELECT "requestHash", response FROM "WorkoutRequest"
+      WHERE "userId" = $1 AND "retryKey" = $2
     `,
       [userId, key]
     );
@@ -41,8 +41,8 @@ export class WorkoutRequestRepository extends BaseRepository<WorkoutRequestEntit
   ): Promise<void> {
     await manager.query(
       `
-      UPDATE workout_requests SET response = $3::jsonb, "updatedAt" = now()
-      WHERE user_id = $1 AND retry_key = $2
+      UPDATE "WorkoutRequest" SET response = $3::jsonb, "updatedAt" = now()
+      WHERE "userId" = $1 AND "retryKey" = $2
     `,
       [userId, key, JSON.stringify(response)]
     );

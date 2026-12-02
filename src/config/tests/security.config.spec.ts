@@ -8,8 +8,8 @@ describe('security.config', () => {
       APP_CORS_ORIGINS: corsOrigins
     });
 
-    return jest.requireActual<typeof import('../security.config')>(
-      '../security.config'
+    return jest.requireActual<typeof import('~/config/security.config')>(
+      '~/config/security.config'
     );
   };
 

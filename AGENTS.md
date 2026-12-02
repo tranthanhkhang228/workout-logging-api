@@ -2,13 +2,13 @@
 
 Guidance for coding agents working in the Workout Logging API repository.
 
-Workout Logging API backend: NestJS 11 + TypeORM 0.3 + PostgreSQL 18. The `README.md` covers env vars, the error-response shape, and DB naming conventions — read it for those topics; this file focuses on architecture and conventions that span multiple files.
+Workout Logging API backend: NestJS 11 + TypeORM 0.3 + PostgreSQL 18. The `README.md` covers env vars, and the error-response shape — read it for those topics; this file focuses on architecture and conventions that span multiple files.
 
 **Before starting work on a prompt, say `Coding Workout Logging API`.** This repo uses Git linked working folders — confirm the active branch with `git status --short --branch` first. Keep changes scoped to the request; never modify `.env` or revert unrelated work.
 
 ## Commands
 
-Use Node.js 26.14.0 and Yarn 4.10.3. The `~/*` alias maps to `src/*` in TypeScript and Jest.
+Use Node.js 26.14.0 and Yarn 4.10.3. The `~/*` alias maps to `src/*` in TypeScript, Jest, and the TypeORM CLI. Use it for imports that traverse parent directories.
 
 ```bash
 yarn install --immutable
@@ -63,10 +63,7 @@ Shared cross-module building blocks live in `src/core/` (base entities, decorato
 
 ## Entities & migrations
 
-- All entities extend `BaseEntity` (`src/core/entities/base.entity.ts`): `id` is `@PrimaryGeneratedColumn('uuid')`, `createdAt`/`updatedAt` are `timestamptz` columns exposed to the app as **numeric epoch timestamps** via `TimestampTransformer`. Decimal columns use `DecimalTransformer` / `DecimalStringTransformer` with `decimal.js` — never use JS floats for money/quantities.
-- Migrations use the fluent builder in `src/libs/typeorm-migration` (extend `BaseMigration`, use `BaseTable`/`BaseColumn` — e.g. `table.enum(...)`, `table.timestamptz(...)`). Use `yarn migration:create` for a handwritten migration or `yarn migration:generate` to compare entity metadata with the live database. Timestamp-prefixed filenames define ordering (use _now_ as the timestamp). Some migrations install Postgres functions called from repos via raw `SELECT`.
-- **One migration file per entity.** Structure each as `run`, `rollback`, then `addConstraints` (which calls `addIndexes` / `addUniqueConstraints` / `addForeignKeys`), plus other methods as needed. Do **not** declare `@Index`/`@Unique` in entities — define them in the migration. Naming: index `IDX_<table>_<column>[_<column>...]` (or `IDX_<table>_<business-logic>`), foreign key `FK_<Table>_<column>_<referenced_Table>`, unique `UQ_<table>_<column>[_<column>...]`.
-- During a working session you may edit migration files that are staged/unstaged; **never modify already-committed migration files.**
+Read the [database conventions](docs/database-conventions.md) before adding or changing entities, columns, constraints, indexes, or migrations.
 
 ## Conventions & gotchas
 

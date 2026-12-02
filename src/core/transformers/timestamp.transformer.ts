@@ -1,6 +1,6 @@
 import { ValueTransformer } from 'typeorm';
 import { isNil } from 'lodash';
-import { unixTimestampToDate } from '../helpers/timestamp.helper';
+import { unixTimestampToDate } from '~/core/helpers/timestamp.helper';
 
 export class TimestampTransformer implements ValueTransformer {
   to(value?: number | Date | null): Date | null | undefined {

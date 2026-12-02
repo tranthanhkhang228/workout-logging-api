@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { EntityTarget } from 'typeorm';
-import { CUSTOM_REPOSITORY_ENTITY } from '../constants/typeorm-helper.constant';
+import { CUSTOM_REPOSITORY_ENTITY } from '~/libs/typeorm-helper/constants/typeorm-helper.constant';
 
 export const CustomRepository = (
   entity: EntityTarget<object>

@@ -1,4 +1,4 @@
-import { SWAGGER_CONSTANTS } from '../constants/swagger-constants';
+import { SWAGGER_CONSTANTS } from '~/libs/swagger-helper/constants/swagger-constants';
 
 export const ApiPermissions =
   (permissions: string[]): MethodDecorator =>

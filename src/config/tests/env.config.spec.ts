@@ -1,4 +1,4 @@
-import { readEnvironment } from '../env.config';
+import { readEnvironment } from '~/config/env.config';
 
 describe('env.config', () => {
   it('reads the application runtime settings', () => {

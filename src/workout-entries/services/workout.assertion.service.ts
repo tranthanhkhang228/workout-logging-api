@@ -5,8 +5,11 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import { HistoryDto, workoutTimestampSchema } from '../http/dto/workout.dto';
-import { WorkoutCursor } from '../types/workout-cursor.type';
+import {
+  HistoryDto,
+  workoutTimestampSchema
+} from '~/workout-entries/http/dto/workout.dto';
+import { WorkoutCursor } from '~/workout-entries/types/workout-cursor.type';
 
 const cursorSchema = z
   .object({
