@@ -14,8 +14,12 @@ export class WorkoutEntryResponse {
   })
   userId: string;
 
-  @ApiProperty({ format: 'date-time', example: '2026-12-02T02:30:00.000Z' })
-  date: string;
+  @ApiProperty({
+    type: 'integer',
+    description: 'Unix timestamp in seconds.',
+    example: 1796178600
+  })
+  date: number;
 
   @ApiProperty({ example: 'Bench Press' })
   exerciseName: string;

@@ -1,10 +1,17 @@
+import {
+  MAX_UNIX_TIMESTAMP,
+  MIN_UNIX_TIMESTAMP
+} from '~/core/constants/date.constant';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, MaxLength, ValidateIf } from 'class-validator';
 import { IsAllowedString } from '~/core/decorators/is-allowed-string.decorator';
 import { MAX_WORKOUT_TEXT_LENGTH } from '~/workout-entries/constants/workout.constant';
 import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 import { PeriodQuery } from './period.query';
-import { IsLaterThan, WorkoutTimestamp } from './workout-validation.decorator';
+import {
+  IsLaterThan,
+  QueryTimestamp
+} from '~/core/decorators/timestamp.decorator';
 
 export class RecordsQuery extends PeriodQuery {
   @ApiProperty({
@@ -21,25 +28,31 @@ export class RecordsQuery extends PeriodQuery {
   unit = WeightUnitEnum.Kg;
 
   @ApiPropertyOptional({
-    format: 'date-time',
-    description: 'Inclusive comparison lower bound. Requires compareTo.'
+    type: 'integer',
+    minimum: MIN_UNIX_TIMESTAMP,
+    maximum: MAX_UNIX_TIMESTAMP,
+    description:
+      'Inclusive comparison lower bound as a Unix timestamp in seconds. Requires compareTo.'
   })
   @ValidateIf(
     ({ compareFrom, compareTo }: RecordsQuery) =>
       compareFrom !== undefined || compareTo !== undefined
   )
-  @WorkoutTimestamp()
-  compareFrom?: string;
+  @QueryTimestamp()
+  compareFrom?: number;
 
   @ApiPropertyOptional({
-    format: 'date-time',
-    description: 'Exclusive comparison upper bound. Requires compareFrom.'
+    type: 'integer',
+    minimum: MIN_UNIX_TIMESTAMP,
+    maximum: MAX_UNIX_TIMESTAMP,
+    description:
+      'Exclusive comparison upper bound as a Unix timestamp in seconds. Requires compareFrom.'
   })
   @ValidateIf(
     ({ compareFrom, compareTo }: RecordsQuery) =>
       compareFrom !== undefined || compareTo !== undefined
   )
-  @WorkoutTimestamp()
+  @QueryTimestamp()
   @IsLaterThan('compareFrom')
-  compareTo?: string;
+  compareTo?: number;
 }

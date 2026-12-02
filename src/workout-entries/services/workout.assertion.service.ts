@@ -3,12 +3,11 @@ import {
   ConflictException,
   Injectable
 } from '@nestjs/common';
-import { isUUID, maxLength } from 'class-validator';
+import { isISO8601, isUUID, maxLength } from 'class-validator';
 import { createHash } from 'node:crypto';
 import { isAllowedString } from '~/core/decorators/is-allowed-string.decorator';
 import { MAX_IDEMPOTENCY_KEY_LENGTH } from '~/workout-entries/constants/workout.constant';
 import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
-import { normalizeWorkoutTimestamp } from '~/workout-entries/http/dto/workout-validation.decorator';
 import { WorkoutCursor } from '~/workout-entries/types/workout-cursor.type';
 
 @Injectable()
@@ -53,8 +52,17 @@ export class WorkoutAssertionService {
         isUUID(decoded.id) &&
         bytes.toString('base64url') === token
       ) {
-        const date = normalizeWorkoutTimestamp(decoded.date);
-        if (date !== undefined) return { date, id: decoded.id, scope };
+        const { date, id } = decoded;
+        if (
+          typeof date === 'string' &&
+          /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3,6}Z$/.test(
+            date
+          ) &&
+          !date.startsWith('0000') &&
+          isISO8601(date, { strict: true, strictSeparator: true })
+        ) {
+          return { date, id, scope };
+        }
       }
     } catch {
       throw new BadRequestException('invalid_cursor');

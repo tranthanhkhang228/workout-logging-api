@@ -72,7 +72,7 @@ describe('HTTP starter', () => {
       .send({
         entries: [
           {
-            date: '2026-12-02T09:30:00Z',
+            date: 1796178600,
             exerciseName: 'Bench Press',
             sets: [{ reps: 1, weight: 0, unit: 'kg' }]
           }
@@ -171,7 +171,11 @@ describe('HTTP starter', () => {
         expect.objectContaining({
           name: 'from',
           in: 'query',
-          schema: { type: 'string', format: 'date-time' }
+          schema: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 4133980799
+          }
         })
       ])
     );

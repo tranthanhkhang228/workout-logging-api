@@ -70,7 +70,7 @@ to 200 characters after trimming. Retry keys are limited to 100 characters.
 curl -X POST http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: client-123-session-01' \
-  -d '{"entries":[{"date":"2026-12-02T09:30:00+07:00","exerciseName":"Bench Press","muscleGroup":"Chest","sets":[{"reps":8,"weight":135,"unit":"lb"}]}]}'
+  -d '{"entries":[{"date":1796178600,"exerciseName":"Bench Press","muscleGroup":"Chest","sets":[{"reps":8,"weight":135,"unit":"lb"}]}]}'
 ```
 
 All entries and sets in the array commit together. Reuse an optional `Idempotency-Key` with the same
@@ -80,7 +80,7 @@ can share a user, date, and exercise.
 
 ```sh
 curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries?exerciseName=bench&muscleGroup=Chest&unit=kg&limit=50'
-curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/personal-records?exerciseName=Bench%20Press&from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z&compareFrom=2026-11-01T00:00:00Z&compareTo=2026-12-01T00:00:00Z'
+curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/personal-records?exerciseName=Bench%20Press&from=1796083200&to=1798761600&compareFrom=1793491200&compareTo=1796083200'
 ```
 
 History uses a case-insensitive literal substring for the exercise filter and
@@ -92,12 +92,14 @@ sets by weight, reps × weight, and Epley estimated 1RM
 (weight × (1 + reps/30)). Converted values and returned PR values use up to six
 decimal places. Each PR includes the date and entry ID of the winning set.
 
-All input timestamps require an explicit UTC offset, including `Z`, with up to
-millisecond precision. History and PR date bounds include the start and exclude
-the end. PostgreSQL stores instants in UTC and responses use UTC, so the original
-offset is discarded. For user-local days or months, calculate the offset for
-each boundary separately, especially across daylight-saving transitions. Empty
-windows return HTTP `200` with an empty history or null PRs and a message key.
+Dates use whole Unix seconds. Send a JSON number for `date` and integer query
+values for `from`, `to`, `compareFrom`, and `compareTo`. The accepted range is
+`0` to `4133980799` (UTC years 1970 through 2100). PostgreSQL stores
+the same instant as `timestamptz`. Responses give whole Unix seconds, rounding
+legacy timestamps with fractional seconds down. Date ranges include the start and exclude the end.
+For user-local days or months, convert each local boundary to Unix seconds using
+the offset at that boundary. Empty windows return HTTP `200` with an empty
+history or null PRs and a message key.
 
 Run `yarn migration:run` before starting the updated app. The migration role
 must be able to install the PostgreSQL `pg_trgm` extension in `public`, or

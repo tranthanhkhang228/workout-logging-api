@@ -11,8 +11,12 @@ export class PersonalRecordResponse {
   @ApiProperty({ example: PERSONAL_RECORD_EXAMPLE.reps })
   reps: number;
 
-  @ApiProperty({ format: 'date-time', example: PERSONAL_RECORD_EXAMPLE.date })
-  date: string;
+  @ApiProperty({
+    type: 'integer',
+    description: 'Unix timestamp in seconds.',
+    example: PERSONAL_RECORD_EXAMPLE.date
+  })
+  date: number;
 
   @ApiProperty({
     format: 'uuid',

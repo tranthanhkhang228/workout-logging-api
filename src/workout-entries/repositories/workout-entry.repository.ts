@@ -30,9 +30,9 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
     await manager.query(
       `
       INSERT INTO "WorkoutEntry" (id, "userId", date, "exerciseName", "muscleGroup")
-      SELECT id, $2, date, "exerciseName", "muscleGroup"
+      SELECT id, $2, to_timestamp(date), "exerciseName", "muscleGroup"
       FROM jsonb_to_recordset($1::jsonb) AS entry(
-        id uuid, date timestamptz, "exerciseName" text, "muscleGroup" text
+        id uuid, date double precision, "exerciseName" text, "muscleGroup" text
       )
     `,
       [JSON.stringify(batch), userId]
@@ -64,11 +64,13 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
   ): Promise<WorkoutPage> {
     const { from, to, exerciseName, muscleGroup, limit, unit } = filters;
     const parameters: (string | number)[] = [userId, limit + 1];
-    const bind = (value: string): string => `$${parameters.push(value)}`;
+    const bind = (value: string | number): string =>
+      `$${parameters.push(value)}`;
     const conditions = ['"userId" = $1'];
     if (from !== undefined)
-      conditions.push(`date >= ${bind(from)}::timestamptz`);
-    if (to !== undefined) conditions.push(`date < ${bind(to)}::timestamptz`);
+      conditions.push(`date >= to_timestamp(${bind(from)}::double precision)`);
+    if (to !== undefined)
+      conditions.push(`date < to_timestamp(${bind(to)}::double precision)`);
     if (exerciseName !== undefined) {
       const literal = exerciseName.replace(/[\\%_]/g, '\\$&');
       conditions.push(
@@ -83,11 +85,13 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
         `(date, id) < (${bind(cursor.date)}::timestamptz, ${bind(cursor.id)}::uuid)`
       );
     }
-    const rows = await this.manager.query<Pick<WorkoutEntryEntity, 'id'>[]>(
+    const rows = await this.manager.query<Pick<WorkoutCursor, 'date' | 'id'>[]>(
       `
-      SELECT id FROM "WorkoutEntry"
+      SELECT id,
+        to_char(date AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS date
+      FROM "WorkoutEntry" AS entry
       WHERE ${conditions.join(' AND ')}
-      ORDER BY date DESC, id DESC
+      ORDER BY entry.date DESC, entry.id DESC
       LIMIT $2
     `,
       parameters
@@ -97,7 +101,10 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
       rows.slice(0, limit).map(({ id }) => id),
       unit
     );
-    return { entries, hasMore: rows.length > limit };
+    return {
+      entries,
+      nextAnchor: rows.length > limit ? rows[limit - 1] : undefined
+    };
   }
 
   private async readEntries(
@@ -110,7 +117,7 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
     return manager.query<WorkoutEntryResponse[]>(
       `
       SELECT entry.id, "userId",
-        to_char(date AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS date,
+        floor(extract(epoch FROM date))::double precision AS date,
         "exerciseName", "muscleGroup", measurements.sets
       FROM unnest($1::uuid[]) WITH ORDINALITY AS page(id, ordinal)
       JOIN "WorkoutEntry" AS entry ON entry.id = page.id

@@ -1,6 +1,6 @@
-import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
+import { StoredWorkoutBatch } from '~/workout-entries/types/stored-workout-batch.type';
 
 export type WorkoutRetry = {
   requestHash: string;
-  response: WorkoutBatchResponse | null;
+  response: StoredWorkoutBatch | null;
 };

@@ -1,6 +1,6 @@
 import { Column, Entity } from 'typeorm';
 import { BaseEntity } from '~/core/entities/base.entity';
-import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
+import { StoredWorkoutBatch } from '~/workout-entries/types/stored-workout-batch.type';
 
 @Entity('WorkoutRequest')
 export class WorkoutRequestEntity extends BaseEntity {
@@ -14,5 +14,5 @@ export class WorkoutRequestEntity extends BaseEntity {
   requestHash: string;
 
   @Column({ type: 'jsonb', nullable: true })
-  response: WorkoutBatchResponse | null;
+  response: StoredWorkoutBatch | null;
 }

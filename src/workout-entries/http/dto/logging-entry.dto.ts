@@ -1,3 +1,7 @@
+import {
+  MAX_UNIX_TIMESTAMP,
+  MIN_UNIX_TIMESTAMP
+} from '~/core/constants/date.constant';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -16,12 +20,18 @@ import {
   MAX_WORKOUT_TEXT_LENGTH
 } from '~/workout-entries/constants/workout.constant';
 import { LoggingSetDto } from './logging-set.dto';
-import { WorkoutTimestamp } from './workout-validation.decorator';
+import { Timestamp } from '~/core/decorators/timestamp.decorator';
 
 export class LoggingEntryDto {
-  @ApiProperty({ format: 'date-time', example: '2026-12-02T09:30:00+07:00' })
-  @WorkoutTimestamp()
-  date: string;
+  @ApiProperty({
+    type: 'integer',
+    minimum: MIN_UNIX_TIMESTAMP,
+    maximum: MAX_UNIX_TIMESTAMP,
+    description: 'Unix timestamp in seconds.',
+    example: 1796178600
+  })
+  @Timestamp()
+  date: number;
 
   @ApiProperty({ example: 'Bench Press', maxLength: MAX_WORKOUT_TEXT_LENGTH })
   @MaxLength(MAX_WORKOUT_TEXT_LENGTH)

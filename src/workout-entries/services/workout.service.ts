@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
 import { RecordsQuery } from '~/workout-entries/http/dto/records.query';
@@ -31,12 +30,10 @@ export class WorkoutService {
   ): Promise<WorkoutBatchResponse> {
     return this.dataSource.transaction('READ COMMITTED', async (manager) => {
       if (key !== undefined) {
-        const hash = createHash('sha256')
-          .update(JSON.stringify(entries))
-          .digest('hex');
+        const hash = this.helper.hashLogEntries(entries);
         const retry = await this.requests.claim(manager, userId, key, hash);
         this.assertions.assertRetryMatches(retry.requestHash, hash);
-        if (retry.response) return retry.response;
+        if (retry.response) return this.helper.readStoredBatch(retry.response);
       }
 
       const response = {
@@ -56,22 +53,20 @@ export class WorkoutService {
     const cursor = filters.cursor
       ? this.assertions.readCursor(filters.cursor, scope)
       : undefined;
-    const { entries, hasMore } = await this.entries.history(
+    const { entries, nextAnchor } = await this.entries.history(
       userId,
       filters,
       cursor
     );
-    const last = entries.at(-1);
-    const nextCursor =
-      hasMore && last
-        ? Buffer.from(
-            JSON.stringify({ date: last.date, id: last.id, scope })
-          ).toString('base64url')
-        : null;
+    const nextCursor = nextAnchor
+      ? Buffer.from(JSON.stringify({ ...nextAnchor, scope })).toString(
+          'base64url'
+        )
+      : null;
     return {
       entries,
       nextCursor,
-      message: last ? null : 'no_workout_entries_found'
+      message: entries.length ? null : 'no_workout_entries_found'
     };
   }
 
@@ -87,12 +82,13 @@ export class WorkoutService {
         filters,
         results.find(({ period }) => period === 1)
       ),
-      comparison: compareFrom
-        ? this.helper.recordPeriod(
-            { from: compareFrom, to: compareTo },
-            results.find(({ period }) => period === 2)
-          )
-        : null
+      comparison:
+        compareFrom !== undefined
+          ? this.helper.recordPeriod(
+              { from: compareFrom, to: compareTo },
+              results.find(({ period }) => period === 2)
+            )
+          : null
     };
   }
 }

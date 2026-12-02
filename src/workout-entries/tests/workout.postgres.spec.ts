@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { cpus, totalmem } from 'node:os';
 import { Server } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '~/app.module';
@@ -15,9 +15,9 @@ import { WorkoutHistoryResponse } from '~/workout-entries/http/responses/workout
 
 const describePostgres =
   process.env.WORKOUT_POSTGRES_TEST === '1' ? describe : describe.skip;
-const day = '2026-12-02T02:30:00.123Z';
+const day = 1796178600;
 const bench = {
-  date: '2026-12-02T09:30:00.123+07:00',
+  date: day,
   exerciseName: 'Bench 100%_ Press',
   muscleGroup: 'Chest',
   sets: [
@@ -85,10 +85,13 @@ describePostgres('Workout logging on PostgreSQL', () => {
 
   const invalidEntries = [
     { ...bench, date: null },
-    { ...bench, muscleGroup: null },
-    { ...bench, date: '2026-12-02T09:30:00' },
-    { ...bench, date: '2026-02-30T09:30:00Z' },
-    { ...bench, date: '2026-12-02T09:30:00+2460' },
+    { ...bench, date: '2026-12-02T02:30:00Z' },
+    { ...bench, date: String(day) },
+    { ...bench, date: day + 0.5 },
+    { ...bench, date: day * 1000 },
+    { ...bench, date: -1 },
+    { ...bench, date: 4133980800 },
+    { ...bench, date: Number.MAX_SAFE_INTEGER },
     { ...bench, exerciseName: '   ' },
     { ...bench, exerciseName: '\ud800' },
     { ...bench, muscleGroup: 'Chest\0' },
@@ -115,6 +118,85 @@ describePostgres('Workout logging on PostgreSQL', () => {
       await request(server).post(entriesUrl).send(payload).expect(400);
     }
   );
+
+  it('round trips supported timestamp bounds and rejects unsafe query dates', async () => {
+    const earliest = 0;
+    const latest = 4133980799;
+    const timeUser = '/api/v1/users/01943ea5-07a0-7000-8000-000000000006';
+    const timeEntries = timeUser + '/workout-entries';
+    const timeRecords = timeUser + '/personal-records';
+    const post = await request(server)
+      .post(timeEntries)
+      .send({
+        entries: [
+          { ...bench, date: earliest },
+          { ...bench, date: 1, muscleGroup: null },
+          { ...bench, date: latest }
+        ]
+      })
+      .expect(201);
+    expect(
+      (post.body as WorkoutBatchResponse).entries.map(({ date }) => date)
+    ).toEqual([earliest, 1, latest]);
+
+    const history = await request(server)
+      .get(timeEntries)
+      .query({ from: earliest, to: latest })
+      .expect(200);
+    expect(
+      (history.body as WorkoutHistoryResponse).entries.map(({ date }) => date)
+    ).toEqual([1, earliest]);
+    await request(server)
+      .get(timeEntries)
+      .query({ from: latest + 1 })
+      .expect(400);
+    await request(server)
+      .get(timeEntries)
+      .query({ from: earliest - 1 })
+      .expect(400);
+    await request(server).get(timeEntries).query({ from: '0.5' }).expect(400);
+    await request(server)
+      .get(timeRecords)
+      .query({ exerciseName: bench.exerciseName, to: day * 1000 })
+      .expect(400);
+    const records = await request(server)
+      .get(timeRecords)
+      .query({
+        exerciseName: bench.exerciseName,
+        compareFrom: 0,
+        compareTo: 1
+      })
+      .expect(200);
+    expect(records.body).toHaveProperty(
+      ['comparison', 'heaviestSet', 'date'],
+      0
+    );
+  });
+
+  it('retains fractional-second precision in cursors for existing workouts', async () => {
+    const path =
+      '/api/v1/users/01943ea5-07a0-7000-8000-000000000007/workout-entries';
+    const post = await request(server)
+      .post(path)
+      .send({ entries: [bench, bench] })
+      .expect(201);
+    const [older, newer] = (post.body as WorkoutBatchResponse).entries;
+    await database.query(
+      'UPDATE "WorkoutEntry" SET date = date + CAST($2 AS interval) WHERE id = $1',
+      [newer.id, '2 microseconds']
+    );
+    const first = (
+      await request(server).get(path).query({ limit: 1 }).expect(200)
+    ).body as WorkoutHistoryResponse;
+    expect(first.entries[0]).toMatchObject({ id: newer.id, date: day });
+    const next = (
+      await request(server)
+        .get(path)
+        .query({ limit: 1, cursor: first.nextCursor })
+        .expect(200)
+    ).body as WorkoutHistoryResponse;
+    expect(next.entries[0]).toMatchObject({ id: older.id, date: day });
+  });
 
   it('enforces the workout label and retry key length limits', async () => {
     const label = '🏋'.repeat(200);
@@ -185,6 +267,27 @@ describePostgres('Workout logging on PostgreSQL', () => {
     });
   });
 
+  it('replays a whole-second retry stored with the previous ISO date format', async () => {
+    const replayId = '01943ea5-07a0-7000-8000-000000000008';
+    const post = (): request.Test =>
+      request(server)
+        .post(`/api/v1/users/${replayId}/workout-entries`)
+        .set('Idempotency-Key', 'legacy-date')
+        .send({ entries: [bench] });
+    const first = (await post().expect(201)).body as WorkoutBatchResponse;
+    const [entry] = first.entries;
+    const date = '2026-12-02T02:30:00.000Z';
+    const { exerciseName, sets, muscleGroup } = bench;
+    const hash = createHash('sha256')
+      .update(JSON.stringify([{ date, exerciseName, sets, muscleGroup }]))
+      .digest('hex');
+    await database.query(
+      'UPDATE "WorkoutRequest" SET "requestHash" = $2, response = $3::jsonb WHERE "userId" = $1',
+      [replayId, hash, JSON.stringify({ entries: [{ ...entry, date }] })]
+    );
+    await post().expect(201, first);
+  });
+
   it('rolls back a failed batch and its retry claim', async () => {
     await database.query(
       'ALTER TABLE "WorkoutSet" ADD CONSTRAINT test_weight_check CHECK (weight <> 999)'
@@ -222,7 +325,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
   it('filters, converts and pages by date and ID across identical timestamps', async () => {
     const historyEntriesUrl =
       '/api/v1/users/01943ea5-07a0-7000-8000-000000000003/workout-entries';
-    const earlier = { ...bench, date: '2026-12-01T14:20:00Z' };
+    const earlier = { ...bench, date: 1796134800 };
     const nearMatch = { ...bench, exerciseName: 'Bench 100xy Press' };
     const otherGroup = { ...bench, muscleGroup: 'Arms' };
     await request(server)
@@ -248,7 +351,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
     const invalidDate = Buffer.from(
       Buffer.from(first.nextCursor ?? '', 'base64url')
         .toString()
-        .replace(day, '0000-01-01T00:00:00.000Z')
+        .replace(/"date":"[^"]+"/, '"date":"0000-01-01T00:00:00.000Z"')
     ).toString('base64url');
     await request(server)
       .get(historyEntriesUrl)
@@ -302,8 +405,8 @@ describePostgres('Workout logging on PostgreSQL', () => {
 
   it('returns separate ranking winners and deterministic comparison dates', async () => {
     const name = 'Mixed Bench';
-    const early = '2026-11-02T02:30:00.123Z';
-    const later = '2026-11-08T02:30:00.123Z';
+    const early = 1793586600;
+    const later = 1794105000;
     const post = await request(server)
       .post(entriesUrl)
       .send({
@@ -317,9 +420,9 @@ describePostgres('Workout logging on PostgreSQL', () => {
     const [primary, , comparison] = (post.body as WorkoutBatchResponse).entries;
     const filter = {
       exerciseName: 'mIxEd bEnCh',
-      from: '2026-12-01T00:00:00Z',
-      compareFrom: '2026-11-01T00:00:00Z',
-      compareTo: '2026-12-01T00:00:00Z'
+      from: 1796083200,
+      compareFrom: 1793491200,
+      compareTo: 1796083200
     };
     const record = (
       entryId: string,
@@ -348,13 +451,13 @@ describePostgres('Workout logging on PostgreSQL', () => {
       .expect(200, {
         unit: 'kg',
         primary: {
-          from: '2026-12-01T00:00:00.000Z',
+          from: 1796083200,
           to: null,
           ...record(primary.id, day)
         },
         comparison: {
-          from: '2026-11-01T00:00:00.000Z',
-          to: '2026-12-01T00:00:00.000Z',
+          from: 1793491200,
+          to: 1796083200,
           ...record(comparison.id, early)
         }
       });
@@ -420,16 +523,16 @@ describePostgres('Workout logging on PostgreSQL', () => {
         const page = (
           await request(server)
             .get(historyUrl)
-            .query({ to: '2026-01-02T00:00:00Z' })
+            .query({ to: 1767312000 })
             .expect(200)
         ).body as WorkoutHistoryResponse;
         log.mockClear();
         await request(server)
           .get(historyUrl)
-          .query({ to: '2026-01-02T00:00:00Z', cursor: page.nextCursor })
+          .query({ to: 1767312000, cursor: page.nextCursor })
           .expect(200);
         expect(
-          await explain('Late history page', /SELECT id FROM "WorkoutEntry"/)
+          await explain('Late history page', /SELECT id,\s+to_char/)
         ).toContain('IDX_WorkoutEntry_userId_date_id');
         expect(
           await explain('Hydrate returned page', /WITH ORDINALITY AS page/)
@@ -441,7 +544,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
           .query({ exerciseName: 'are ben' })
           .expect(200);
         expect(
-          await explain('Substring history', /SELECT id FROM "WorkoutEntry"/)
+          await explain('Substring history', /SELECT id,\s+to_char/)
         ).toContain('IDX_WorkoutEntry_exercise_trigram');
 
         log.mockClear();
@@ -449,10 +552,10 @@ describePostgres('Workout logging on PostgreSQL', () => {
           .get(`/api/v1/users/${benchmarkUserId}/personal-records`)
           .query({
             exerciseName: 'Rare Bench',
-            from: '2026-02-01T00:00:00Z',
-            to: '2026-03-01T00:00:00Z',
-            compareFrom: '2026-01-01T00:00:00Z',
-            compareTo: '2026-02-01T00:00:00Z'
+            from: 1769904000,
+            to: 1772323200,
+            compareFrom: 1767225600,
+            compareTo: 1769904000
           })
           .expect(200);
         expect(await explain('Two-period PRs', /WITH winners AS/)).toContain(
@@ -464,10 +567,10 @@ describePostgres('Workout logging on PostgreSQL', () => {
           .get(`/api/v1/users/${benchmarkUserId}/personal-records`)
           .query({
             exerciseName: 'Row',
-            from: '2026-02-01T00:00:00Z',
-            to: '2026-03-01T00:00:00Z',
-            compareFrom: '2026-01-01T00:00:00Z',
-            compareTo: '2026-02-01T00:00:00Z'
+            from: 1769904000,
+            to: 1772323200,
+            compareFrom: 1767225600,
+            compareTo: 1769904000
           })
           .expect(200);
         expect(

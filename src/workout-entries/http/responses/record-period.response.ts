@@ -4,20 +4,20 @@ import { PersonalRecordResponse } from './personal-record.response';
 
 export class RecordPeriodResponse {
   @ApiProperty({
-    type: String,
     nullable: true,
-    format: 'date-time',
-    example: '2026-12-01T00:00:00.000Z'
+    type: 'integer',
+    description: 'Unix timestamp in seconds.',
+    example: 1796083200
   })
-  from: string | null;
+  from: number | null;
 
   @ApiProperty({
-    type: String,
     nullable: true,
-    format: 'date-time',
-    example: '2027-01-01T00:00:00.000Z'
+    type: 'integer',
+    description: 'Unix timestamp in seconds.',
+    example: 1798761600
   })
-  to: string | null;
+  to: number | null;
 
   @ApiProperty({
     type: PersonalRecordResponse,
