@@ -1,0 +1,34 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "ignorePaths": [
+    "yarn.lock",
+    "node_modules/**",
+    "dist/**",
+    "coverage/**",
+    ".yarn/**",
+    ".git/**",
+    ".husky/_/**",
+    ".env"
+  ],
+  "words": [
+    "Alpine",
+    "commitlint",
+    "cspell",
+    "dayjs",
+    "dotenv",
+    "healthcheck",
+    "isready",
+    "jsdelivr",
+    "nonblank",
+    "nvmrc",
+    "nosniff",
+    "openapi",
+    "pgdata",
+    "PGPASSWORD",
+    "supertest",
+    "typeorm",
+    "whitelisting",
+    "yaml"
+  ]
+}
