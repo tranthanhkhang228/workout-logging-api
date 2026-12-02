@@ -8,9 +8,11 @@ const { bignumber, unit } = createRequire(__filename)('mathjs') as Pick<
   'bignumber' | 'unit'
 >;
 
+const kilogramsPerUnit = (mathUnit: string): string =>
+  unit(bignumber(1), mathUnit).toNumeric(WeightUnitEnum.Kg).toString();
+
 export const KILOGRAMS_PER_UNIT = {
   [WeightUnitEnum.Kg]: '1',
-  [WeightUnitEnum.Lb]: unit(bignumber(1), WeightUnitEnum.Lb)
-    .toNumeric(WeightUnitEnum.Kg)
-    .toString()
+  [WeightUnitEnum.Lb]: kilogramsPerUnit(WeightUnitEnum.Lb),
+  [WeightUnitEnum.Stone]: kilogramsPerUnit('stone')
 } satisfies Record<WeightUnitEnum, string>;

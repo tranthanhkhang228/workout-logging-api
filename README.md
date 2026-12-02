@@ -77,7 +77,8 @@ curl -X POST http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-00000000
 All entries and sets in the batch commit together. The date applies to every
 entry and is stored as the start of the day in the supplied timezone, as
 resolved by Day.js. Calendar days skipped entirely in that timezone return
-`400`.
+`400`. Set units are `kg`, `lb`, and `st` (stone). For example, `2 st` is
+stored as `weight: 2`, `unit: "st"`, and `weightKg: 12.70058636`.
 
 If another transaction is writing for the same user and converted instant,
 the API returns `409` with `someone_is_logging_on_this_date_please_try_later`. A subsequent submission can
@@ -98,7 +99,8 @@ for `after` or the first item's ID for `before`. Keep the same filters.
 The default page size is 10 and the maximum is 1,000. A valid UUID outside the
 filtered history returns an empty page. History returns each set's original
 weight and unit alongside the stored `weightKg`. PRs match an exact
-exercise name case-insensitively and default to kilograms. PR values rank single
+exercise name case-insensitively. PRs accept `unit=kg`, `unit=lb`, or `unit=st`
+and default to kilograms. PR values rank single
 sets by weight, reps × weight, and Epley estimated 1RM
 (weight × (1 + reps/30)). Returned PR values use up to six
 decimal places. Each PR includes the date and entry ID of the winning set.
@@ -117,7 +119,10 @@ existing deployment, retire all application instances that still use
 `WorkoutRequest` before running the migration that drops it. That migration
 deletes old retry records. Rolling it back recreates an empty table. The migration role
 must be able to install the PostgreSQL `pg_trgm` extension in `public`, or
-the extension can be provisioned there before running migrations.
+the extension can be provisioned there before running migrations. Apply the
+migration that drops the `WorkoutSet.unit` check before deploying an API
+version that accepts `st`. The API validates units. Reverting the migration
+restores the database check and requires all stored units to be `kg` or `lb`.
 
 ### PostgreSQL verification
 

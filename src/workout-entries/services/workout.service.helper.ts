@@ -35,9 +35,9 @@ export class WorkoutServiceHelper {
   }
 
   weightInKilograms(weight: string, unit: WeightUnitEnum): string {
-    return unit === WeightUnitEnum.Lb
-      ? new WeightDecimal(weight).times(KILOGRAMS_PER_UNIT[unit]).toString()
-      : weight;
+    return unit === WeightUnitEnum.Kg
+      ? weight
+      : new WeightDecimal(weight).times(KILOGRAMS_PER_UNIT[unit]).toString();
   }
 
   entryResponse(entry: WorkoutEntryEntity): WorkoutEntryResponse {

@@ -66,9 +66,16 @@ describePostgres('Workout logging on PostgreSQL', () => {
       schema,
       extra: { options: `-c timezone=UTC -c search_path=${schema},public` }
     }).initialize();
-    expect(await database.runMigrations()).toHaveLength(4);
+    expect(await database.runMigrations()).toHaveLength(5);
     const runner = database.createQueryRunner();
     try {
+      const hasUnitCheck = async (): Promise<boolean | undefined> =>
+        (await runner.getTable('WorkoutSet'))?.checks.some(({ expression }) =>
+          /\bunit\b/.test(expression ?? '')
+        );
+      expect(await hasUnitCheck()).toBe(false);
+      await database.undoLastMigration();
+      expect(await hasUnitCheck()).toBe(true);
       expect(await runner.hasTable('WorkoutRequest')).toBe(false);
       await database.undoLastMigration();
       expect(await runner.hasTable('WorkoutRequest')).toBe(true);
@@ -76,15 +83,16 @@ describePostgres('Workout logging on PostgreSQL', () => {
         'INSERT INTO "WorkoutRequest" ("userId", "retryKey", "requestHash") VALUES ($1, $2, $3)',
         [userId, 'retired-key', 'hash']
       );
-      expect(await database.runMigrations()).toHaveLength(1);
+      expect(await database.runMigrations()).toHaveLength(2);
       expect(await runner.hasTable('WorkoutRequest')).toBe(false);
+      await database.undoLastMigration();
       await database.undoLastMigration();
       expect(await database.query('SELECT * FROM "WorkoutRequest"')).toEqual(
         []
       );
       for (let index = 0; index < 3; index += 1)
         await database.undoLastMigration();
-      expect(await database.runMigrations()).toHaveLength(4);
+      expect(await database.runMigrations()).toHaveLength(5);
     } finally {
       await runner.release();
     }
@@ -590,6 +598,49 @@ describePostgres('Workout logging on PostgreSQL', () => {
     ).body as WorkoutHistoryResponse;
     expect(before.items).toHaveLength(1);
     expect(before.items[0].sets).toEqual(first.items[0].sets);
+  });
+
+  it('logs stone sets and returns mixed-unit records in stone', async () => {
+    const exerciseName = 'Stone Deadlift';
+    const sets = [
+      { reps: 10, weight: 2, unit: 'st' },
+      { reps: 2, weight: 13, unit: 'kg' },
+      { reps: 3, weight: 28, unit: 'lb' }
+    ];
+    const post = await postWorkout(entriesUrl)
+      .send({ date: logDate, entries: [{ exerciseName, sets }] })
+      .expect(201);
+    const [entry] = (post.body as WorkoutBatchResponse).entries;
+    expect(entry.sets).toEqual([
+      { ...sets[0], weightKg: 12.70058636 },
+      { ...sets[1], weightKg: 13 },
+      { ...sets[2], weightKg: 12.70058636 }
+    ]);
+
+    await expect(database.undoLastMigration()).rejects.toMatchObject({
+      driverError: { code: '23514' }
+    });
+    await request(server)
+      .get(entriesUrl)
+      .query({ exerciseName })
+      .expect(200, {
+        items: [entry],
+        nextCursor: null,
+        message: null
+      });
+
+    const pr = await request(server)
+      .get(recordsUrl)
+      .query({ exerciseName, unit: 'st' })
+      .expect(200);
+    expect(pr.body).toMatchObject({
+      unit: 'st',
+      primary: {
+        heaviestSet: { value: 2.04715, weight: 2.04715, reps: 2 },
+        highestVolumeSet: { value: 20, weight: 2, reps: 10 },
+        bestEstimatedOneRepMax: { value: 2.666667, weight: 2, reps: 10 }
+      }
+    });
   });
 
   it('returns separate ranking winners and deterministic comparison dates', async () => {

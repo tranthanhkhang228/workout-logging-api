@@ -207,6 +207,10 @@ describe('HTTP starter', () => {
           name: 'compareTo',
           in: 'query',
           required: false
+        }),
+        expect.objectContaining({
+          name: 'unit',
+          schema: { type: 'string', default: 'kg', enum: ['kg', 'lb', 'st'] }
         })
       ])
     );
@@ -316,6 +320,12 @@ describe('HTTP starter', () => {
       .get('/api/v1/docs/openapi.json')
       .expect(200);
     const schemas = ['components', 'schemas'];
+    for (const schema of ['LoggingSetDto', 'WorkoutSetResponse']) {
+      expect(response.body).toHaveProperty(
+        [...schemas, schema, 'properties', 'unit', 'enum'],
+        ['kg', 'lb', 'st']
+      );
+    }
     expect(response.body).toHaveProperty(
       [
         ...schemas,

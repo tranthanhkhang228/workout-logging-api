@@ -1,4 +1,5 @@
 export enum WeightUnitEnum {
   Kg = 'kg',
-  Lb = 'lb'
+  Lb = 'lb',
+  Stone = 'st'
 }
