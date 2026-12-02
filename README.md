@@ -85,17 +85,22 @@ append entries after the transaction ends. Each successful submission creates
 its own entries.
 
 ```sh
-curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries?exerciseName=bench&muscleGroup=Chest&unit=kg&limit=50'
+curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries?exerciseName=bench&muscleGroup=Chest&limit=50'
 curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/personal-records?exerciseName=Bench%20Press&from=1796083200&to=1798761600&compareFrom=1793491200&compareTo=1796083200'
 ```
 
 History uses a case-insensitive literal substring for the exercise filter and
-a case-insensitive exact match for the muscle group. Pass `nextCursor` as
-`cursor` with the same filters to continue. History defaults to each set's
-original unit and always includes normalized `weightKg`. PRs match an exact
+a case-insensitive exact match for the muscle group. History returns `items`
+ordered by workout date, newest first, with the entry UUID breaking date ties.
+Pass `nextCursor` as `after` to continue toward older entries or as `before`
+to continue a newer-page request. To switch directions, use the last item's ID
+for `after` or the first item's ID for `before`. Keep the same filters.
+The default page size is 10 and the maximum is 1,000. A valid UUID outside the
+filtered history returns an empty page. History returns each set's original
+weight and unit alongside the stored `weightKg`. PRs match an exact
 exercise name case-insensitively and default to kilograms. PR values rank single
 sets by weight, reps × weight, and Epley estimated 1RM
-(weight × (1 + reps/30)). Converted values and returned PR values use up to six
+(weight × (1 + reps/30)). Returned PR values use up to six
 decimal places. Each PR includes the date and entry ID of the winning set.
 
 Responses and date filters use whole Unix seconds. History and PRs accept
@@ -134,8 +139,8 @@ The figures below are database execution times from the fixture.
 
 | Statement                                        | Execution time |
 | ------------------------------------------------ | -------------: |
-| Late history page using the date and ID index    |        0.12 ms |
-| Fetch sets for the 50 returned entries           |        3.69 ms |
-| Literal substring search using the trigram index |        1.24 ms |
-| Two-period PRs for 250 matching entries          |        4.17 ms |
-| Two-period PRs for 45,000 matching entries       |      564.57 ms |
+| Late history page using the date and ID index    |        0.08 ms |
+| Fetch sets for the 10 returned entries           |        0.88 ms |
+| Literal substring search using the trigram index |        0.67 ms |
+| Two-period PRs for 250 matching entries          |        3.54 ms |
+| Two-period PRs for 45,000 matching entries       |      411.00 ms |

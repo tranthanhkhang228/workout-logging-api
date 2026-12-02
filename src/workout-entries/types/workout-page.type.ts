@@ -1,7 +1,6 @@
-import { WorkoutEntryResponse } from '~/workout-entries/http/responses/workout-entry.response';
-import { WorkoutCursor } from './workout-cursor.type';
+import { WorkoutEntryEntity } from '~/workout-entries/entities/workout-entry.entity';
 
 export type WorkoutPage = {
-  entries: WorkoutEntryResponse[];
-  nextAnchor?: Pick<WorkoutCursor, 'date' | 'id'>;
+  items: WorkoutEntryEntity[];
+  nextCursor: string | null;
 };

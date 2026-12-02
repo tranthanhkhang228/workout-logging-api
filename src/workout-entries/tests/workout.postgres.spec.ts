@@ -245,19 +245,23 @@ describePostgres('Workout logging on PostgreSQL', () => {
     const [older, newer] = (post.body as WorkoutBatchResponse).entries;
     await database.query(
       'UPDATE "WorkoutEntry" SET date = date + CAST($2 AS interval) WHERE id = $1',
-      [newer.id, '2 microseconds']
+      [older.id, '500002 microseconds']
+    );
+    await database.query(
+      'UPDATE "WorkoutEntry" SET date = date + CAST($2 AS interval) WHERE id = $1',
+      [newer.id, '500000 microseconds']
     );
     const first = (
       await request(server).get(path).query({ limit: 1 }).expect(200)
     ).body as WorkoutHistoryResponse;
-    expect(first.entries[0]).toMatchObject({ id: newer.id, date: day });
+    expect(first.items[0]).toMatchObject({ id: older.id, date: day + 1 });
     const next = (
       await request(server)
         .get(path)
-        .query({ limit: 1, cursor: first.nextCursor })
+        .query({ limit: 1, after: first.nextCursor })
         .expect(200)
     ).body as WorkoutHistoryResponse;
-    expect(next.entries[0]).toMatchObject({ id: older.id, date: day });
+    expect(next.items[0]).toMatchObject({ id: newer.id, date: day + 1 });
   });
 
   it('enforces the workout label length limit', async () => {
@@ -316,7 +320,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
         .get(entriesUrl)
         .query({ from: day, to: day + 1 })
         .expect(200);
-      expect((history.body as WorkoutHistoryResponse).entries).toEqual([]);
+      expect((history.body as WorkoutHistoryResponse).items).toEqual([]);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();
@@ -432,7 +436,7 @@ describePostgres('Workout logging on PostgreSQL', () => {
           '/api/v1/users/01943ea5-07a0-7000-8000-000000000002/workout-entries'
         )
         .expect(200, {
-          entries: [],
+          items: [],
           nextCursor: null,
           message: 'no_workout_entries_found'
         });
@@ -452,7 +456,52 @@ describePostgres('Workout logging on PostgreSQL', () => {
     ).toHaveLength(101);
   });
 
-  it('filters, converts and pages by date and ID across identical timestamps', async () => {
+  it('pages toward newer workouts by workout date even when a workout was logged late', async () => {
+    const path =
+      '/api/v1/users/01943ea5-07a0-7000-8000-000000000012/workout-entries';
+    const send = async (date: string): Promise<string> => {
+      const response = await postWorkout(path)
+        .send({ date, entries: [bench] })
+        .expect(201);
+      return (response.body as WorkoutBatchResponse).entries[0].id;
+    };
+
+    const latest = await send('12/04/2026');
+    const third = await send('12/03/2026');
+    const second = await send('12/02/2026');
+    const oldest = await send('12/01/2026');
+    const first = (
+      await request(server).get(path).query({ limit: 2 }).expect(200)
+    ).body as WorkoutHistoryResponse;
+    expect(first.items.map(({ id }) => id)).toEqual([latest, third]);
+    expect(first.nextCursor).toBe(third);
+    const older = (
+      await request(server)
+        .get(path)
+        .query({ after: third, limit: 2 })
+        .expect(200)
+    ).body as WorkoutHistoryResponse;
+    expect(older.items.map(({ id }) => id)).toEqual([second, oldest]);
+    expect(older.nextCursor).toBeNull();
+
+    const newer = await request(server)
+      .get(path)
+      .query({ before: oldest, limit: 2 })
+      .expect(200);
+
+    expect(newer.body).toHaveProperty('nextCursor', third);
+    expect(newer.body).toHaveProperty(['items', 0, 'id'], third);
+    expect(newer.body).toHaveProperty(['items', 1, 'id'], second);
+
+    const newest = await request(server)
+      .get(path)
+      .query({ before: third, limit: 2 })
+      .expect(200);
+    expect(newest.body).toHaveProperty('nextCursor', null);
+    expect(newest.body).toHaveProperty(['items', 0, 'id'], latest);
+  });
+
+  it('filters and pages by date and ID while preserving stored weights', async () => {
     const historyEntriesUrl =
       '/api/v1/users/01943ea5-07a0-7000-8000-000000000003/workout-entries';
     const earlierDate = Date.parse('2026-11-30T17:00:00Z') / 1000;
@@ -468,30 +517,42 @@ describePostgres('Workout logging on PostgreSQL', () => {
       exerciseName: '100%_',
       muscleGroup: 'chest',
       from: day,
-      limit: '1',
-      unit: 'kg'
+      limit: '1'
     };
     const first = (
       await request(server).get(historyEntriesUrl).query(filters).expect(200)
     ).body as WorkoutHistoryResponse;
-    expect(first.entries[0].sets[0]).toMatchObject({
-      weight: 99.790321,
-      unit: 'kg',
-      weightKg: 99.7903214
-    });
-    expect(first.nextCursor).toEqual(expect.any(String));
-    const invalidDate = Buffer.from(
-      Buffer.from(first.nextCursor ?? '', 'base64url')
-        .toString()
-        .replace(/"date":"[^"]+"/, '"date":"0000-01-01T00:00:00.000Z"')
-    ).toString('base64url');
-    await request(server)
-      .get(historyEntriesUrl)
-      .query({ ...filters, cursor: invalidDate })
-      .expect(400);
+    expect(first.items[0].sets).toEqual([
+      { reps: 1, weight: 220, unit: 'lb', weightKg: 99.7903214 },
+      { reps: 25, weight: 42, unit: 'kg', weightKg: 42 },
+      { reps: 10, weight: 84, unit: 'kg', weightKg: 84 }
+    ]);
+    expect(first.nextCursor).toBe(first.items[0].id);
+    const empty = {
+      items: [],
+      nextCursor: null,
+      message: 'no_workout_entries_found'
+    };
     await request(server)
       .get(entriesUrl)
-      .query({ ...filters, cursor: first.nextCursor })
+      .query({ ...filters, after: first.nextCursor })
+      .expect(200, empty);
+    await request(server)
+      .get(historyEntriesUrl)
+      .query({ ...filters, before: randomUUID() })
+      .expect(200, empty);
+    await request(server)
+      .get(historyEntriesUrl)
+      .query({
+        ...filters,
+        before: first.nextCursor,
+        to: day + 1,
+        from: day + 1
+      })
+      .expect(400);
+    await request(server)
+      .get(historyEntriesUrl)
+      .query({ ...filters, after: first.nextCursor, before: first.nextCursor })
       .expect(400);
 
     const second = (
@@ -499,19 +560,19 @@ describePostgres('Workout logging on PostgreSQL', () => {
         .get(historyEntriesUrl)
         .query({
           ...filters,
-          cursor: first.nextCursor
+          after: first.nextCursor
         })
         .expect(200)
     ).body as WorkoutHistoryResponse;
-    expect(second.entries[0].id).not.toEqual(first.entries[0].id);
+    expect(second.items[0].id).not.toEqual(first.items[0].id);
     expect(second.nextCursor).toBeNull();
     await request(server)
       .get(historyEntriesUrl)
-      .query({ ...filters, muscleGroup: 'arms', cursor: first.nextCursor })
-      .expect(400);
+      .query({ ...filters, muscleGroup: 'arms', after: first.nextCursor })
+      .expect(200, empty);
     await request(server)
       .get(historyEntriesUrl)
-      .query({ cursor: 'bad_token' })
+      .query({ after: 'bad_token' })
       .expect(400);
     await request(server)
       .get(historyEntriesUrl)
@@ -523,16 +584,12 @@ describePostgres('Workout logging on PostgreSQL', () => {
         .query({
           ...filters,
           from: earlierDate,
-          to: day,
-          unit: 'lb'
+          to: day
         })
         .expect(200)
     ).body as WorkoutHistoryResponse;
-    expect(before.entries).toHaveLength(1);
-    expect(before.entries[0].sets[1]).toMatchObject({
-      weight: 92.59415,
-      unit: 'lb'
-    });
+    expect(before.items).toHaveLength(1);
+    expect(before.items[0].sets).toEqual(first.items[0].sets);
   });
 
   it('returns separate ranking winners and deterministic comparison dates', async () => {
@@ -676,25 +733,46 @@ describePostgres('Workout logging on PostgreSQL', () => {
             .query({ to: 1767312000 })
             .expect(200)
         ).body as WorkoutHistoryResponse;
+        expect(page.items).toHaveLength(10);
         log.mockClear();
         await request(server)
           .get(historyUrl)
-          .query({ to: 1767312000, cursor: page.nextCursor })
+          .query({ to: 1767312000, after: page.nextCursor })
           .expect(200);
         expect(
-          await explain('Late history page', /SELECT id,\s+to_char/)
+          await explain(
+            'Late history page',
+            /ORDER BY "entry"\."date" (?:ASC|DESC), "entry"\."id"/
+          )
         ).toContain('IDX_WorkoutEntry_userId_date_id');
-        expect(
-          await explain('Hydrate returned page', /WITH ORDINALITY AS page/)
-        ).toMatch(/actual .*rows=50/);
+        const hydration = await explain(
+          'Hydrate returned page',
+          /LEFT JOIN (?:"[^"]+"\.)?"WorkoutSet"/
+        );
+        expect(hydration).toMatch(/actual .*rows=30/);
+        const setIndexScan = hydration
+          .split('\n')
+          .find((line) => line.includes('UQ_WorkoutSet_entryId_position'));
+        expect(setIndexScan).toMatch(/\bloops=10\b/);
+
+        const capped = (
+          await request(server)
+            .get(historyUrl)
+            .query({ limit: 1001 })
+            .expect(200)
+        ).body as WorkoutHistoryResponse;
+        expect(capped.items).toHaveLength(1000);
 
         log.mockClear();
         await request(server)
           .get(historyUrl)
-          .query({ exerciseName: 'are ben' })
+          .query({ exerciseName: 'are ben', limit: 50 })
           .expect(200);
         expect(
-          await explain('Substring history', /SELECT id,\s+to_char/)
+          await explain(
+            'Substring history',
+            /ORDER BY "entry"\."date" (?:ASC|DESC), "entry"\."id"/
+          )
         ).toContain('IDX_WorkoutEntry_exercise_trigram');
 
         log.mockClear();

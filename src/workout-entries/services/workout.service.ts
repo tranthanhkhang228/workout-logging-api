@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { CursorPaginationParams } from '~/core/decorators/cursor-pagination.decorator';
 import { generateId } from '~/core/helpers/id.helper';
 import { WORKOUT_SET_SAVE_CHUNK_SIZE } from '~/workout-entries/constants/workout.constant';
 import { WorkoutEntryEntity } from '~/workout-entries/entities/workout-entry.entity';
@@ -70,38 +71,26 @@ export class WorkoutService {
             : undefined
         );
 
+      const savedEntries = await this.entryRepo.readEntries(
+        manager,
+        entries.map(({ id }) => id)
+      );
       return {
-        entries: await this.entryRepo.readEntries(
-          manager,
-          entries.map(({ id }) => id)
-        )
+        entries: savedEntries.map((entry) => this.helper.entryResponse(entry))
       };
     });
   }
 
   async history(
     userId: string,
-    filters: HistoryQuery
+    filters: HistoryQuery,
+    pagination: CursorPaginationParams
   ): Promise<WorkoutHistoryResponse> {
-    const scope = this.assertions.cursorScope(userId, filters);
-    const cursor = filters.cursor
-      ? this.assertions.readCursor(filters.cursor, scope)
-      : undefined;
-    const { entries, nextAnchor } = await this.entryRepo.history(
-      userId,
-      filters,
-      cursor
-    );
-    const nextCursor = nextAnchor
-      ? Buffer.from(JSON.stringify({ ...nextAnchor, scope })).toString(
-          'base64url'
-        )
-      : null;
-
+    const page = await this.entryRepo.history(userId, filters, pagination);
     return {
-      entries,
-      nextCursor,
-      message: entries.length ? null : 'no_workout_entries_found'
+      items: page.items.map((entry) => this.helper.entryResponse(entry)),
+      nextCursor: page.nextCursor,
+      message: page.items.length ? null : 'no_workout_entries_found'
     };
   }
 

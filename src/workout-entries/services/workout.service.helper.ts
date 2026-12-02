@@ -7,9 +7,11 @@ import {
   MAX_UNIX_TIMESTAMP
 } from '~/core/constants/date.constant';
 import { KILOGRAMS_PER_UNIT } from '~/workout-entries/constants/weight-conversion.constant';
+import { WorkoutEntryEntity } from '~/workout-entries/entities/workout-entry.entity';
 import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 import { PeriodQuery } from '~/workout-entries/http/dto/period.query';
 import { RecordPeriodResponse } from '~/workout-entries/http/responses/record-period.response';
+import { WorkoutEntryResponse } from '~/workout-entries/http/responses/workout-entry.response';
 import { RecordPeriodResult } from '~/workout-entries/types/record-period-result.type';
 
 // Preserve every digit of a submitted number multiplied by the exact conversion factor.
@@ -36,6 +38,22 @@ export class WorkoutServiceHelper {
     return unit === WeightUnitEnum.Lb
       ? new WeightDecimal(weight).times(KILOGRAMS_PER_UNIT[unit]).toString()
       : weight;
+  }
+
+  entryResponse(entry: WorkoutEntryEntity): WorkoutEntryResponse {
+    return {
+      id: entry.id,
+      userId: entry.userId,
+      date: entry.date,
+      exerciseName: entry.exerciseName,
+      muscleGroup: entry.muscleGroup,
+      sets: entry.sets.map(({ reps, weight, unit, weightKg }) => ({
+        reps,
+        weight: Number(weight),
+        unit,
+        weightKg: Number(weightKg)
+      }))
+    };
   }
 
   recordPeriod(

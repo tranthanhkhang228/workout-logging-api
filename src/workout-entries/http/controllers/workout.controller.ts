@@ -8,6 +8,10 @@ import {
   ApiOperation,
   ApiTags
 } from '@nestjs/swagger';
+import {
+  CursorPagination,
+  type CursorPaginationParams
+} from '~/core/decorators/cursor-pagination.decorator';
 import { Id } from '~/core/decorators/id.decorator';
 import { Timezone } from '~/core/decorators/timezone.decorator';
 import { ApiPublicController } from '~/libs/swagger-helper/decorators/api-public-controller.decorator';
@@ -53,9 +57,10 @@ export class WorkoutController {
   @ApiOkResponse({ type: WorkoutHistoryResponse })
   history(
     @Id() id: string,
-    @Query() query: HistoryQuery
+    @Query() query: HistoryQuery,
+    @CursorPagination() pagination: CursorPaginationParams
   ): Promise<WorkoutHistoryResponse> {
-    return this.workouts.history(id, query);
+    return this.workouts.history(id, query, pagination);
   }
 
   @Get('personal-records')

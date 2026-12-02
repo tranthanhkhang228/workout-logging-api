@@ -1,11 +1,8 @@
-import { EntityManager } from 'typeorm';
+import { EntityManager, SelectQueryBuilder } from 'typeorm';
+import { CursorPaginationParams } from '~/core/decorators/cursor-pagination.decorator';
 import { BaseRepository, CustomRepository } from '~/libs/typeorm-helper';
-import { KILOGRAMS_PER_UNIT } from '~/workout-entries/constants/weight-conversion.constant';
 import { WorkoutEntryEntity } from '~/workout-entries/entities/workout-entry.entity';
-import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
-import { WorkoutEntryResponse } from '~/workout-entries/http/responses/workout-entry.response';
-import { WorkoutCursor } from '~/workout-entries/types/workout-cursor.type';
 import { WorkoutPage } from '~/workout-entries/types/workout-page.type';
 
 @CustomRepository(WorkoutEntryEntity)
@@ -27,83 +24,92 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
   async history(
     userId: string,
     filters: HistoryQuery,
-    cursor?: WorkoutCursor
+    { after, before, limit }: CursorPaginationParams
   ): Promise<WorkoutPage> {
-    const { from, to, exerciseName, muscleGroup, limit, unit } = filters;
-    const parameters: (string | number)[] = [userId, limit + 1];
-    const bind = (value: string | number): string =>
-      `$${parameters.push(value)}`;
-    const conditions = ['"userId" = $1'];
-    if (from !== undefined)
-      conditions.push(`date >= to_timestamp(${bind(from)}::double precision)`);
-    if (to !== undefined)
-      conditions.push(`date < to_timestamp(${bind(to)}::double precision)`);
-    if (exerciseName !== undefined) {
-      const literal = exerciseName.replace(/[\\%_]/g, '\\$&');
-      conditions.push(
-        `lower("exerciseName") LIKE lower(${bind(`%${literal}%`)})`
+    const query = this.createHistoryQuery(userId, filters);
+    const cursorId = after ?? before;
+    const direction = before ? 'ASC' : 'DESC';
+
+    if (cursorId) {
+      // Keep PostgreSQL's timestamp precision when moving the cursor into the page query.
+      const cursor = await query
+        .clone()
+        .select('CAST(entry.date AS text)', 'date')
+        .andWhere('entry.id = :cursorId', { cursorId })
+        .getRawOne<{ date: string }>();
+
+      if (!cursor) return { items: [], nextCursor: null };
+
+      const comparison = before ? '>' : '<';
+      query.andWhere(
+        `(entry.date, entry.id) ${comparison} (CAST(:cursorDate AS timestamptz), CAST(:cursorId AS uuid))`,
+        { cursorDate: cursor.date, cursorId }
       );
     }
-    if (muscleGroup !== undefined) {
-      conditions.push(`lower("muscleGroup") = lower(${bind(muscleGroup)})`);
-    }
-    if (cursor) {
-      conditions.push(
-        `(date, id) < (${bind(cursor.date)}::timestamptz, ${bind(cursor.id)}::uuid)`
-      );
-    }
-    const rows = await this.manager.query<Pick<WorkoutCursor, 'date' | 'id'>[]>(
-      `
-      SELECT id,
-        to_char(date AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS date
-      FROM "WorkoutEntry" AS entry
-      WHERE ${conditions.join(' AND ')}
-      ORDER BY entry.date DESC, entry.id DESC
-      LIMIT $2
-    `,
-      parameters
-    );
-    const entries = await this.readEntries(
-      this.manager,
-      rows.slice(0, limit).map(({ id }) => id),
-      unit
-    );
+
+    const rows = await query
+      .select('entry.id', 'id')
+      .orderBy('entry.date', direction)
+      .addOrderBy('entry.id', direction)
+      .limit(limit + 1)
+      .getRawMany<Pick<WorkoutEntryEntity, 'id'>>();
+    const ids = rows.slice(0, limit).map(({ id }) => id);
+    const nextCursor = rows.length > limit ? ids[limit - 1] : null;
+
+    if (before) ids.reverse();
+
     return {
-      entries,
-      nextAnchor: rows.length > limit ? rows[limit - 1] : undefined
+      items: await this.readEntries(this.manager, ids),
+      nextCursor
     };
   }
 
   async readEntries(
     manager: EntityManager,
-    ids: string[],
-    unit?: WeightUnitEnum
-  ): Promise<WorkoutEntryResponse[]> {
-    if (ids.length === 0) return [];
+    ids: string[]
+  ): Promise<WorkoutEntryEntity[]> {
+    if (!ids.length) return [];
 
-    return manager.query<WorkoutEntryResponse[]>(
-      `
-      SELECT entry.id, "userId",
-        floor(extract(epoch FROM date))::double precision AS date,
-        "exerciseName", "muscleGroup", measurements.sets
-      FROM unnest($1::uuid[]) WITH ORDINALITY AS page(id, ordinal)
-      JOIN "WorkoutEntry" AS entry ON entry.id = page.id
-      CROSS JOIN LATERAL (
-        SELECT jsonb_agg(jsonb_build_object(
-          'reps', reps,
-          'weight', CASE
-            WHEN $2::text IS NULL OR $2 = unit THEN weight
-            WHEN $2 = 'kg' THEN round("weightKg", 6)
-            ELSE round(round("weightKg", 30) / $3::numeric, 6)
-          END,
-          'unit', coalesce($2, unit),
-          'weightKg', "weightKg"
-        ) ORDER BY position) AS sets
-        FROM "WorkoutSet" WHERE "entryId" = entry.id
-      ) AS measurements
-      ORDER BY page.ordinal
-    `,
-      [ids, unit ?? null, KILOGRAMS_PER_UNIT[unit ?? WeightUnitEnum.Kg]]
+    return manager
+      .getRepository(WorkoutEntryEntity)
+      .createQueryBuilder('entry')
+      .leftJoinAndSelect('entry.sets', 'measurement')
+      .where('entry.id = ANY(:ids)', { ids })
+      .orderBy('array_position(CAST(:ids AS uuid[]), entry.id)', 'ASC')
+      .addOrderBy('measurement.position', 'ASC')
+      .getMany();
+  }
+
+  private createHistoryQuery(
+    userId: string,
+    { from, to, exerciseName, muscleGroup }: HistoryQuery
+  ): SelectQueryBuilder<WorkoutEntryEntity> {
+    const query = this.createQueryBuilder('entry').where(
+      'entry.userId = :userId',
+      { userId }
     );
+
+    if (from !== undefined) {
+      query.andWhere('entry.date >= to_timestamp(:from)', { from });
+    }
+
+    if (to !== undefined) {
+      query.andWhere('entry.date < to_timestamp(:to)', { to });
+    }
+
+    if (exerciseName !== undefined) {
+      const literal = exerciseName.replace(/[\\%_]/g, '\\$&');
+      query.andWhere('lower(entry.exerciseName) LIKE lower(:exerciseName)', {
+        exerciseName: `%${literal}%`
+      });
+    }
+
+    if (muscleGroup !== undefined) {
+      query.andWhere('lower(entry.muscleGroup) = lower(:muscleGroup)', {
+        muscleGroup
+      });
+    }
+
+    return query;
   }
 }

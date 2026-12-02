@@ -1,10 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { WorkoutBatchResponse } from './workout-batch.response';
+import { CursorPaginationResponse } from '~/core/responses/cursor-pagination.response';
+import { WorkoutEntryResponse } from './workout-entry.response';
 
-export class WorkoutHistoryResponse extends WorkoutBatchResponse {
-  @ApiProperty({ type: String, nullable: true, example: null })
-  nextCursor: string | null;
-
-  @ApiProperty({ type: String, nullable: true, example: null })
-  message: string | null;
+export class WorkoutHistoryResponse extends CursorPaginationResponse {
+  @ApiProperty({ type: [WorkoutEntryResponse] })
+  items: WorkoutEntryResponse[];
 }

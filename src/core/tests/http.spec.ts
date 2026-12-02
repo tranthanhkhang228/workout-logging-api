@@ -100,6 +100,10 @@ describe('HTTP starter', () => {
       .query({ extra: 'value' })
       .expect(400);
     await request(server)
+      .get(user + '/workout-entries')
+      .query({ unit: 'kg' })
+      .expect(400);
+    await request(server)
       .get(user + '/personal-records')
       .query({ exerciseName: 'Bench Press', unit: 'oz' })
       .expect(400);
@@ -214,7 +218,19 @@ describe('HTTP starter', () => {
           name: 'limit',
           in: 'query',
           required: false,
-          schema: { type: 'integer', default: 50, minimum: 1, maximum: 100 }
+          schema: { type: 'integer', default: 10, minimum: 1, maximum: 1000 }
+        }),
+        expect.objectContaining({
+          name: 'after',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'uuid' }
+        }),
+        expect.objectContaining({
+          name: 'before',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'uuid' }
         }),
         expect.objectContaining({
           name: 'from',
@@ -227,6 +243,30 @@ describe('HTTP starter', () => {
         })
       ])
     );
+    expect(response.body).toHaveProperty(
+      ['paths', entries, 'get', 'parameters'],
+      expect.not.arrayContaining([expect.objectContaining({ name: 'unit' })])
+    );
+    expect(response.body).toHaveProperty(
+      [
+        'components',
+        'schemas',
+        'WorkoutHistoryResponse',
+        'properties',
+        'items'
+      ],
+      {
+        type: 'array',
+        items: { $ref: '#/components/schemas/WorkoutEntryResponse' }
+      }
+    );
+    expect(response.body).not.toHaveProperty([
+      'components',
+      'schemas',
+      'WorkoutHistoryResponse',
+      'properties',
+      'entries'
+    ]);
     expect(response.body).toHaveProperty([
       'paths',
       entries,
