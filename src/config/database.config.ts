@@ -17,6 +17,8 @@ export const getDatabaseConfig = (
     password: database.PASSWORD,
     ssl: database.SSL,
     synchronize: false,
+    uuidExtension: 'pgcrypto',
+    installExtensions: false,
     extra: { options: '-c timezone=UTC' },
     entities: [
       join(root, `*.entity.${extension}`),

@@ -18,7 +18,12 @@ describe('HTTP starter', () => {
       .overrideProvider(TYPEORM_MODULE_OPTIONS)
       .useValue({ type: 'postgres' })
       .overrideProvider(getDataSourceToken())
-      .useValue({ isInitialized: false })
+      .useValue({
+        isInitialized: false,
+        entityMetadatas: [],
+        options: { type: 'postgres' },
+        getRepository: jest.fn().mockReturnValue({})
+      })
       .compile();
     app = module.createNestApplication<NestExpressApplication>();
     const factory = jest.spyOn(NestFactory, 'create').mockResolvedValue(app);
@@ -46,6 +51,13 @@ describe('HTTP starter', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  it('rejects an empty workout batch', async () => {
+    await request(server)
+      .post('/api/v1/users/client/workout-entries')
+      .send({ entries: [] })
+      .expect(400);
   });
 
   it('returns liveness and Helmet headers', async () => {
@@ -81,6 +93,51 @@ describe('HTTP starter', () => {
       'responses',
       '200'
     ]);
+  });
+
+  it('publishes all workout operations and both logging payload shapes', async () => {
+    const response = await request(server)
+      .get('/api/v1/docs/openapi.json')
+      .expect(200);
+    const entries = '/api/v1/users/{userId}/workout-entries';
+    const records = '/api/v1/users/{userId}/personal-records';
+    expect(response.body).toHaveProperty([
+      'paths',
+      entries,
+      'get',
+      'responses',
+      '200'
+    ]);
+    expect(response.body).toHaveProperty([
+      'paths',
+      records,
+      'get',
+      'responses',
+      '200'
+    ]);
+    expect(response.body).toHaveProperty([
+      'paths',
+      entries,
+      'post',
+      'responses',
+      '409'
+    ]);
+    expect(response.body).toHaveProperty(
+      [
+        'paths',
+        entries,
+        'post',
+        'requestBody',
+        'content',
+        'application/json',
+        'schema',
+        'oneOf'
+      ],
+      [
+        { $ref: '#/components/schemas/LoggingEntryDto' },
+        { $ref: '#/components/schemas/LoggingBatchDto' }
+      ]
+    );
   });
 
   it.each(['/api/v1/docs', '/API/V1/DOCS/'])(
