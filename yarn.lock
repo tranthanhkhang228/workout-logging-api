@@ -2238,6 +2238,64 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@scalar/client-side-rendering@npm:0.4.26":
+  version: 0.4.26
+  resolution: "@scalar/client-side-rendering@npm:0.4.26"
+  dependencies:
+    "@scalar/helpers": "npm:0.21.0"
+    "@scalar/schemas": "npm:0.22.0"
+    "@scalar/types": "npm:0.34.0"
+    "@scalar/validation": "npm:0.6.9"
+  checksum: 10c0/9941375bba9d01d5b8d929c47b5c8c883b66d6648f9b9fbbe70f52c9c797d3b61cfed6830855bd60b60051f4c09f6e81c63194e2327ea86ca58aed281d832aa8
+  languageName: node
+  linkType: hard
+
+"@scalar/helpers@npm:0.21.0":
+  version: 0.21.0
+  resolution: "@scalar/helpers@npm:0.21.0"
+  checksum: 10c0/cfbb653f5ac3856b831b192a22a953bae164a00b6bd2720a6f1fdd16d749964b9acc68076bc89f427314f47a8f8c3a433b66891cc8233200ad06e7422b2a12e9
+  languageName: node
+  linkType: hard
+
+"@scalar/nestjs-api-reference@npm:1.2.44":
+  version: 1.2.44
+  resolution: "@scalar/nestjs-api-reference@npm:1.2.44"
+  dependencies:
+    "@scalar/client-side-rendering": "npm:0.4.26"
+  checksum: 10c0/b0082b6dd794454a6c2ea058b9caa00729f9688559de22f83f7db743b4c96c2d01627d1c2064b3f6d69419205fdaf602e6383f5606041017eda00d094fbe4b69
+  languageName: node
+  linkType: hard
+
+"@scalar/schemas@npm:0.22.0":
+  version: 0.22.0
+  resolution: "@scalar/schemas@npm:0.22.0"
+  dependencies:
+    "@scalar/helpers": "npm:0.21.0"
+    "@scalar/types": "npm:0.34.0"
+    "@scalar/validation": "npm:0.6.9"
+  checksum: 10c0/02659c024d0dca4f27c73a58027c5e1ad78302a76b48c6e5051bab38a896aa3e70366536229b93b00395109182e4e18f91490cfefdc19750a90cfa3c9fbed0d8
+  languageName: node
+  linkType: hard
+
+"@scalar/types@npm:0.34.0":
+  version: 0.34.0
+  resolution: "@scalar/types@npm:0.34.0"
+  dependencies:
+    "@scalar/helpers": "npm:0.21.0"
+    nanoid: "npm:^6.0.2"
+    type-fest: "npm:^5.10.0"
+    zod: "npm:^4.6.7"
+  checksum: 10c0/4e5546c4102f1b99a81fc46ee3fed6608bfe0a0950a49293c2753fb121d93e5fe033792868116f10a0a00790807ebe74ee64991d34b68be8ac17842191726709
+  languageName: node
+  linkType: hard
+
+"@scalar/validation@npm:0.6.9":
+  version: 0.6.9
+  resolution: "@scalar/validation@npm:0.6.9"
+  checksum: 10c0/91987bb3ac0417a47a68127a28dc24b8993d227c1e659089a68e84c75c05a0540a78a40829ed1bce112cbb6920cd22c85f5076a3fba2dce766738bda856aec1e
+  languageName: node
+  linkType: hard
+
 "@scarf/scarf@npm:=1.4.0":
   version: 1.4.0
   resolution: "@scarf/scarf@npm:1.4.0"
@@ -5159,7 +5217,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"globals@npm:^14.0.0":
+"globals@npm:14.0.0, globals@npm:^14.0.0":
   version: 14.0.0
   resolution: "globals@npm:14.0.0"
   checksum: 10c0/b96ff42620c9231ad468d4c58ff42afee7777ee1c963013ff8aabe095a451d0ceeb8dcd8ef4cbd64d2538cef45f787a78ba3a9574f4a634438963e334471302d
@@ -6563,6 +6621,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"nanoid@npm:^6.0.2":
+  version: 6.0.2
+  resolution: "nanoid@npm:6.0.2"
+  bin:
+    nanoid: bin/nanoid.js
+  checksum: 10c0/3c0223d2e658e6bab838af37112731df28eb5146b982e1b89bc1889b7a1476e0a36b4aa37ac6a567e7ebaf22a690d7916a80143a84cef77bd77416d0f1d20b9c
+  languageName: node
+  linkType: hard
+
 "natural-compare@npm:^1.4.0":
   version: 1.4.0
   resolution: "natural-compare@npm:1.4.0"
@@ -7784,6 +7851,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tagged-tag@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "tagged-tag@npm:1.0.0"
+  checksum: 10c0/91d25c9ffb86a91f20522cefb2cbec9b64caa1febe27ad0df52f08993ff60888022d771e868e6416cf2e72dab68449d2139e8709ba009b74c6c7ecd4000048d1
+  languageName: node
+  linkType: hard
+
 "tapable@npm:^2.2.1, tapable@npm:^2.3.0, tapable@npm:^2.3.3":
   version: 2.3.4
   resolution: "tapable@npm:2.3.4"
@@ -8081,6 +8155,15 @@ __metadata:
   version: 4.41.0
   resolution: "type-fest@npm:4.41.0"
   checksum: 10c0/f5ca697797ed5e88d33ac8f1fec21921839871f808dc59345c9cf67345bfb958ce41bd821165dbf3ae591cedec2bf6fe8882098dfdd8dc54320b859711a2c1e4
+  languageName: node
+  linkType: hard
+
+"type-fest@npm:^5.10.0":
+  version: 5.10.0
+  resolution: "type-fest@npm:5.10.0"
+  dependencies:
+    tagged-tag: "npm:^1.0.0"
+  checksum: 10c0/313c5d0e37a3f1cc82e942f3228f897623c8b54a63a8a95532d0c2c21ab200793caa70bd8904a83fd713eb28d87ba32468b09b345ef6efa25cecb345b467226f
   languageName: node
   linkType: hard
 
@@ -8534,6 +8617,7 @@ __metadata:
     "@nestjs/swagger": "npm:11.2.0"
     "@nestjs/testing": "npm:11.1.9"
     "@nestjs/typeorm": "npm:11.0.0"
+    "@scalar/nestjs-api-reference": "npm:1.2.44"
     "@types/express": "npm:5.0.5"
     "@types/jest": "npm:29.5.14"
     "@types/lodash": "npm:4.17.21"
@@ -8545,6 +8629,8 @@ __metadata:
     dayjs: "npm:1.11.19"
     dotenv: "npm:17.2.3"
     eslint: "npm:9.39.1"
+    express: "npm:5.1.0"
+    globals: "npm:14.0.0"
     helmet: "npm:8.1.0"
     husky: "npm:9.1.7"
     jest: "npm:29.7.0"
@@ -8560,6 +8646,7 @@ __metadata:
     typescript: "npm:5.9.3"
     typescript-eslint: "npm:8.48.0"
     uuid: "npm:11.1.0"
+    zod: "npm:3.25.76"
   languageName: unknown
   linkType: soft
 
@@ -8697,5 +8784,19 @@ __metadata:
   version: 2.1.3
   resolution: "yoctocolors-cjs@npm:2.1.3"
   checksum: 10c0/584168ef98eb5d913473a4858dce128803c4a6cd87c0f09e954fa01126a59a33ab9e513b633ad9ab953786ed16efdd8c8700097a51635aafaeed3fef7712fa79
+  languageName: node
+  linkType: hard
+
+"zod@npm:3.25.76":
+  version: 3.25.76
+  resolution: "zod@npm:3.25.76"
+  checksum: 10c0/5718ec35e3c40b600316c5b4c5e4976f7fee68151bc8f8d90ec18a469be9571f072e1bbaace10f1e85cf8892ea12d90821b200e980ab46916a6166a4260a983c
+  languageName: node
+  linkType: hard
+
+"zod@npm:^4.6.7":
+  version: 4.6.7
+  resolution: "zod@npm:4.6.7"
+  checksum: 10c0/4ce2eb14034317b7254e347ca37b5ad591cf8333147030cf05b9b5d31692d45073f7f2747aa50cf8c6b29012194d2b22978cecc89969cf34a0d18e89d0ee7d7b
   languageName: node
   linkType: hard

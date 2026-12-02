@@ -1,5 +1,5 @@
 import { validate, version } from 'uuid';
-import { generateId } from '../src/id';
+import { generateId } from '~/core/helpers/id.helper';
 
 it('generates distinct version 7 UUIDs', () => {
   const id = generateId();

@@ -1,24 +1,25 @@
 import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
-import { loadEnvironment, readHttpPort } from './config';
-import { configureApp } from './configure-app';
+import { Bootstrap } from '~/core/bootstraps/bootstrap';
+import { env } from './config/env.config';
 
-async function bootstrap(): Promise<void> {
-  loadEnvironment();
-  const port = readHttpPort();
-  const app = await NestFactory.create(AppModule, { abortOnError: false });
-  try {
-    app.enableShutdownHooks();
-    configureApp(app);
-    await app.listen(port);
-  } catch (error) {
-    await app.close();
-    throw error;
-  }
-}
+const startApp = async (): Promise<void> => {
+  const bootstrap = new Bootstrap();
+  await bootstrap.initApp();
+  bootstrap.initPipes();
+  bootstrap.buildSwagger();
+  await bootstrap.start();
+  bootstrap.enableHotReload();
+};
 
-void bootstrap().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+void startApp()
+  .then(() => {
+    const docsPath = `/${env.APP.API_PREFIX}/docs`;
+
+    console.log(
+      `App started successfully at port ${env.APP.PORT}. Documents at ${docsPath}`
+    );
+  })
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });

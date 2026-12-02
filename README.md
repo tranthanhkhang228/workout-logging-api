@@ -18,26 +18,28 @@ yarn start:dev
 
 On PowerShell, copy the example with `Copy-Item .env.example .env`. PostgreSQL runs in Docker and NestJS runs on the host. PostgreSQL stores its data in the named Compose volume and uses UTC.
 
-| Variable            | Local example            |
-| ------------------- | ------------------------ |
-| `POSTGRES_DB`       | `workout_logging`        |
-| `POSTGRES_USER`     | `workout`                |
-| `POSTGRES_PASSWORD` | `local_workout_password` |
-| `POSTGRES_HOST`     | `127.0.0.1`              |
-| `POSTGRES_PORT`     | `5432`                   |
-| `PORT`              | `3000`                   |
+| Variable      | Local example            |
+| ------------- | ------------------------ |
+| `DB_NAME`     | `workout_logging`        |
+| `DB_USER`     | `workout`                |
+| `DB_PASSWORD` | `local_workout_password` |
+| `DB_HOST`     | `127.0.0.1`              |
+| `DB_PORT`     | `15432`                  |
+| `APP_PORT`    | `3001`                   |
+
+`NODE_ENV` defaults to development, `TZ` defaults to UTC, and `APP_API_PREFIX` defaults to `api/v1`. The example file also includes `APP_CORS_ORIGINS` and `DB_SSL`.
 
 Existing process environment variables take precedence over values from `.env`. The PostgreSQL image uses the database name, user, and password to initialize an empty data volume.
 
-- Health endpoint at [localhost:3000/health](http://localhost:3000/health)
-- Scalar API reference at [localhost:3000/docs](http://localhost:3000/docs)
-- OpenAPI JSON at [localhost:3000/docs/openapi.json](http://localhost:3000/docs/openapi.json)
+- Health endpoint at [localhost:3001/api/v1/health](http://localhost:3001/api/v1/health)
+- Scalar API reference at [localhost:3001/api/v1/docs](http://localhost:3001/api/v1/docs)
+- OpenAPI JSON at [localhost:3001/api/v1/docs/openapi.json](http://localhost:3001/api/v1/docs/openapi.json)
 
 Scalar loads its pinned browser bundle from jsDelivr. The OpenAPI JSON is served by the application.
 
 ## Migrations
 
-TypeORM schema synchronization is disabled. After adding an entity or changing its mapping, generate a migration against the development database. Review it before running it.
+TypeORM schema synchronization is disabled. Use relative imports in migrations so the TypeORM CLI can load them directly. After adding an entity or changing its mapping, generate a migration against the development database. Review it before running it.
 
 ```sh
 yarn migration:create src/database/migrations/Example
