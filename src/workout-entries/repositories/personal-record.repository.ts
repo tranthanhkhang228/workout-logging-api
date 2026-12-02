@@ -1,5 +1,5 @@
 import { BaseRepository, CustomRepository } from '~/libs/typeorm-helper';
-import { POUNDS_TO_KG } from '~/workout-entries/constants/workout.constant';
+import { KILOGRAMS_PER_UNIT } from '~/workout-entries/constants/weight-conversion.constant';
 import { WorkoutSetEntity } from '~/workout-entries/entities/workout-set.entity';
 import { RecordsQuery } from '~/workout-entries/http/dto/records.query';
 import { RecordPeriodResult } from '~/workout-entries/types/record-period-result.type';
@@ -51,7 +51,7 @@ export class PersonalRecordRepository extends BaseRepository<WorkoutSetEntity> {
           'entryId', id
         ) AS record
         FROM winners
-        CROSS JOIN (SELECT CASE WHEN $5 = 'lb' THEN $6::numeric ELSE 1 END AS factor) AS units
+        CROSS JOIN (SELECT $5::numeric AS factor) AS units
       )
       SELECT period::int,
         (jsonb_agg(record) FILTER (WHERE metric = 1))->0 AS "heaviestSet",
@@ -64,8 +64,7 @@ export class PersonalRecordRepository extends BaseRepository<WorkoutSetEntity> {
         exerciseName,
         periods.map((period) => period.from ?? null),
         periods.map((period) => period.to ?? null),
-        unit,
-        POUNDS_TO_KG
+        KILOGRAMS_PER_UNIT[unit]
       ]
     );
   }

@@ -41,6 +41,11 @@ describe('security.config', () => {
     jest.resetModules();
   });
 
+  it('allows browsers to send the workout timezone header', () => {
+    const { getCorsConfig } = loadSecurityConfig('http://localhost:3000');
+    expect(getCorsConfig().allowedHeaders).toContain('Timezone');
+  });
+
   it('allows an exact origin match', async () => {
     await expect(
       resolveOrigin('http://localhost:3000', 'http://localhost:3000')

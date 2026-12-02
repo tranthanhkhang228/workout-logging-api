@@ -8,13 +8,6 @@ export class WorkoutSetEntity extends BaseEntity {
   @Column({ type: 'uuid' })
   entryId: string;
 
-  @ManyToOne(() => WorkoutEntryEntity, { onDelete: 'CASCADE' })
-  @JoinColumn({
-    name: 'entryId',
-    foreignKeyConstraintName: 'FK_WorkoutSet_entryId_WorkoutEntry'
-  })
-  entry: WorkoutEntryEntity;
-
   @Column({ type: 'integer' })
   position: number;
 
@@ -29,4 +22,11 @@ export class WorkoutSetEntity extends BaseEntity {
 
   @Column({ type: 'numeric' })
   weightKg: string;
+
+  @ManyToOne(() => WorkoutEntryEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'entryId',
+    foreignKeyConstraintName: 'FK_WorkoutSet_entryId_WorkoutEntry'
+  })
+  entry: WorkoutEntryEntity;
 }

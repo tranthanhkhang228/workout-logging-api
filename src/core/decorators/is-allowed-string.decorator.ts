@@ -9,11 +9,6 @@ const NULL_CHARACTER = '\0';
 // Example: '\uD83D' is rejected, while '\uD83D\uDE00' is a valid emoji.
 const WELL_FORMED_UNICODE = /^[^\p{Surrogate}]*$/u;
 
-export const isAllowedString = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  !value.includes(NULL_CHARACTER) &&
-  WELL_FORMED_UNICODE.test(value);
-
 export const IsAllowedString = (): PropertyDecorator =>
   applyDecorators(
     IsString(),

@@ -61,22 +61,28 @@ Husky runs `yarn check` before a commit and validates the message with commitlin
 ## Workout logging
 
 Supply the client UUID in the URL. These endpoints do not require authentication.
-Send a JSON object with an `entries` array of 1 to 100 entries. Each entry has
-1 to 100 ordered sets. Each set accepts 1 to 100 reps and a weight from 0 to
+Send a JSON object with a `date` in `MM/DD/YYYY` format and an `entries` array
+of 1 to 100 entries. Include a `Timezone` header with an IANA name. Each entry
+has 1 to 100 ordered sets. Each set accepts 1 to 100 reps and a weight from 0 to
 1,000 in the supplied unit. Exercise names and muscle-group labels are limited
-to 200 characters after trimming. Retry keys are limited to 100 characters.
+to 200 characters after trimming.
 
 ```sh
 curl -X POST http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries \
   -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: client-123-session-01' \
-  -d '{"entries":[{"date":1796178600,"exerciseName":"Bench Press","muscleGroup":"Chest","sets":[{"reps":8,"weight":135,"unit":"lb"}]}]}'
+  -H 'Timezone: Asia/Bangkok' \
+  -d '{"date":"12/02/2026","entries":[{"exerciseName":"Bench Press","muscleGroup":"Chest","sets":[{"reps":8,"weight":135,"unit":"lb"}]}]}'
 ```
 
-All entries and sets in the array commit together. Reuse an optional `Idempotency-Key` with the same
-client and normalized payload to recover the original `201` response after a
-retry. Reuse with a different payload returns `409`. Independent submissions
-can share a user, date, and exercise.
+All entries and sets in the batch commit together. The date applies to every
+entry and is stored as the start of the day in the supplied timezone, as
+resolved by Day.js. Calendar days skipped entirely in that timezone return
+`400`.
+
+If another transaction is writing for the same user and converted instant,
+the API returns `409` with `someone_is_logging_on_this_date_please_try_later`. A subsequent submission can
+append entries after the transaction ends. Each successful submission creates
+its own entries.
 
 ```sh
 curl 'http://localhost:3001/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries?exerciseName=bench&muscleGroup=Chest&unit=kg&limit=50'
@@ -92,16 +98,19 @@ sets by weight, reps × weight, and Epley estimated 1RM
 (weight × (1 + reps/30)). Converted values and returned PR values use up to six
 decimal places. Each PR includes the date and entry ID of the winning set.
 
-Dates use whole Unix seconds. Send a JSON number for `date` and integer query
-values for `from`, `to`, `compareFrom`, and `compareTo`. The accepted range is
-`0` to `4133980799` (UTC years 1970 through 2100). PostgreSQL stores
-the same instant as `timestamptz`. Responses give whole Unix seconds, rounding
-legacy timestamps with fractional seconds down. Date ranges include the start and exclude the end.
-For user-local days or months, convert each local boundary to Unix seconds using
-the offset at that boundary. Empty windows return HTTP `200` with an empty
-history or null PRs and a message key.
+Responses and date filters use whole Unix seconds. History and PRs accept
+integer query values for `from`, `to`, `compareFrom`, and `compareTo`. A
+converted workout date or date filter must fall within `0` to `4133980799` (UTC
+years 1970 through 2100). PostgreSQL stores workout instants as `timestamptz`.
+Responses round legacy timestamps with fractional seconds down. Date ranges
+include the start and exclude the end. For user-local days or months, convert
+each local boundary to Unix seconds using the offset at that boundary. Empty
+windows return HTTP `200` with an empty history or null PRs and a message key.
 
-Run `yarn migration:run` before starting the updated app. The migration role
+For a fresh database, run `yarn migration:run` before starting the app. For an
+existing deployment, retire all application instances that still use
+`WorkoutRequest` before running the migration that drops it. That migration
+deletes old retry records. Rolling it back recreates an empty table. The migration role
 must be able to install the PostgreSQL `pg_trgm` extension in `public`, or
 the extension can be provisioned there before running migrations.
 
@@ -109,7 +118,7 @@ the extension can be provisioned there before running migrations.
 
 The optional integration suite creates and drops a temporary schema in the
 configured development database. It exercises migration apply and revert,
-atomicity, concurrent retries, and all three routes.
+atomicity, advisory locks, and all three routes.
 
 ```powershell
 $env:WORKOUT_POSTGRES_TEST = '1'

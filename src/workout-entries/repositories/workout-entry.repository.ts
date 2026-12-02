@@ -1,60 +1,27 @@
 import { EntityManager } from 'typeorm';
 import { BaseRepository, CustomRepository } from '~/libs/typeorm-helper';
-import { generateId } from '~/core/helpers/id.helper';
-import { POUNDS_TO_KG } from '~/workout-entries/constants/workout.constant';
+import { KILOGRAMS_PER_UNIT } from '~/workout-entries/constants/weight-conversion.constant';
 import { WorkoutEntryEntity } from '~/workout-entries/entities/workout-entry.entity';
 import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
-import { LoggingEntryDto } from '~/workout-entries/http/dto/logging-entry.dto';
 import { WorkoutEntryResponse } from '~/workout-entries/http/responses/workout-entry.response';
 import { WorkoutCursor } from '~/workout-entries/types/workout-cursor.type';
 import { WorkoutPage } from '~/workout-entries/types/workout-page.type';
 
 @CustomRepository(WorkoutEntryEntity)
 export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
-  async logEntries(
+  async tryLockDate(
     manager: EntityManager,
     userId: string,
-    entries: LoggingEntryDto[]
-  ): Promise<WorkoutEntryResponse[]> {
-    const batch = entries.map((entry) => ({
-      ...entry,
-      id: generateId(),
-      sets: entry.sets.map((set, position) => ({
-        ...set,
-        id: generateId(),
-        position
-      }))
-    }));
-
-    await manager.query(
-      `
-      INSERT INTO "WorkoutEntry" (id, "userId", date, "exerciseName", "muscleGroup")
-      SELECT id, $2, to_timestamp(date), "exerciseName", "muscleGroup"
-      FROM jsonb_to_recordset($1::jsonb) AS entry(
-        id uuid, date double precision, "exerciseName" text, "muscleGroup" text
-      )
-    `,
-      [JSON.stringify(batch), userId]
+    date: number
+  ): Promise<boolean> {
+    const [result] = await manager.query<{ acquired: boolean }[]>(
+      `SELECT pg_try_advisory_xact_lock(
+        hashtextextended('workout-date:' || $1::uuid::text || ':' || $2::bigint::text, 0)
+      ) AS acquired`,
+      [userId, date]
     );
-
-    await manager.query(
-      `
-      INSERT INTO "WorkoutSet" (id, "entryId", position, reps, weight, unit, "weightKg")
-      SELECT set.id, entry.id, position, reps, weight, unit,
-        CASE WHEN unit = 'lb' THEN weight * $2::numeric ELSE weight END
-      FROM jsonb_to_recordset($1::jsonb) AS entry(id uuid, sets jsonb)
-      CROSS JOIN LATERAL jsonb_to_recordset(entry.sets) AS set(
-        id uuid, position integer, reps integer, weight numeric, unit text
-      )
-    `,
-      [JSON.stringify(batch), POUNDS_TO_KG]
-    );
-
-    return this.readEntries(
-      manager,
-      batch.map(({ id }) => id)
-    );
+    return result.acquired;
   }
 
   async history(
@@ -107,7 +74,7 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
     };
   }
 
-  private async readEntries(
+  async readEntries(
     manager: EntityManager,
     ids: string[],
     unit?: WeightUnitEnum
@@ -136,7 +103,7 @@ export class WorkoutEntryRepository extends BaseRepository<WorkoutEntryEntity> {
       ) AS measurements
       ORDER BY page.ordinal
     `,
-      [ids, unit ?? null, POUNDS_TO_KG]
+      [ids, unit ?? null, KILOGRAMS_PER_UNIT[unit ?? WeightUnitEnum.Kg]]
     );
   }
 }

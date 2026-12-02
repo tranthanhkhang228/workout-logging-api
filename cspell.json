@@ -25,6 +25,7 @@
     "cspell",
     "dayjs",
     "dotenv",
+    "hashtextextended",
     "healthcheck",
     "heapsort",
     "isready",
@@ -45,6 +46,7 @@
     "typeorm",
     "uuidv",
     "whitelisting",
+    "xact",
     "yaml"
   ]
 }

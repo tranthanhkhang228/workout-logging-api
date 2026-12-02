@@ -17,7 +17,7 @@ export class WorkoutEntryResponse {
   @ApiProperty({
     type: 'integer',
     description: 'Unix timestamp in seconds.',
-    example: 1796178600
+    example: 1796144400
   })
   date: number;
 

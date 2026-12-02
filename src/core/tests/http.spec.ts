@@ -1,3 +1,4 @@
+import { MAX_BATCH_SIZE } from '~/workout-entries/constants/workout.constant';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -58,7 +59,8 @@ describe('HTTP starter', () => {
       .post(
         '/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries'
       )
-      .send({ entries: [] })
+      .set('Timezone', 'UTC')
+      .send({ date: '12/02/2026', entries: [] })
       .expect(400);
   });
 
@@ -69,10 +71,11 @@ describe('HTTP starter', () => {
     const error = { key: 'id_param_must_be_uuid' };
     await request(server)
       .post(entries)
+      .set('Timezone', 'UTC')
       .send({
+        date: '12/02/2026',
         entries: [
           {
-            date: 1796178600,
             exerciseName: 'Bench Press',
             sets: [{ reps: 1, weight: 0, unit: 'kg' }]
           }
@@ -100,6 +103,23 @@ describe('HTTP starter', () => {
       .get(user + '/personal-records')
       .query({ exerciseName: 'Bench Press', unit: 'oz' })
       .expect(400);
+  });
+
+  it('requires a timezone header for workout logging', async () => {
+    await request(server)
+      .post(
+        '/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries'
+      )
+      .send({
+        date: '12/02/2026',
+        entries: [
+          {
+            exerciseName: 'Bench Press',
+            sets: [{ reps: 1, weight: 10, unit: 'kg' }]
+          }
+        ]
+      })
+      .expect(400, { key: 'invalid_timezone_header' });
   });
 
   it('returns liveness and Helmet headers', async () => {
@@ -143,6 +163,34 @@ describe('HTTP starter', () => {
       .expect(200);
     const entries = '/api/v1/users/{id}/workout-entries';
     const records = '/api/v1/users/{id}/personal-records';
+    expect(response.body).toHaveProperty(
+      ['paths', entries, 'post', 'parameters'],
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Timezone',
+          in: 'header',
+          required: true
+        })
+      ])
+    );
+    expect(response.body).toHaveProperty(
+      [
+        'components',
+        'schemas',
+        'LoggingBatchDto',
+        'properties',
+        'date',
+        'example'
+      ],
+      '12/02/2026'
+    );
+    expect(response.body).not.toHaveProperty([
+      'components',
+      'schemas',
+      'LoggingEntryDto',
+      'properties',
+      'date'
+    ]);
     expect(response.body).toHaveProperty(
       ['paths', records, 'get', 'parameters'],
       expect.arrayContaining([
@@ -217,7 +265,7 @@ describe('HTTP starter', () => {
       {
         type: 'array',
         minItems: 1,
-        maxItems: 100,
+        maxItems: MAX_BATCH_SIZE,
         items: { $ref: '#/components/schemas/LoggingEntryDto' }
       }
     );

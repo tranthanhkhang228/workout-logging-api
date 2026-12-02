@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -9,15 +9,14 @@ import {
   ApiTags
 } from '@nestjs/swagger';
 import { Id } from '~/core/decorators/id.decorator';
+import { Timezone } from '~/core/decorators/timezone.decorator';
 import { ApiPublicController } from '~/libs/swagger-helper/decorators/api-public-controller.decorator';
-import { MAX_IDEMPOTENCY_KEY_LENGTH } from '~/workout-entries/constants/workout.constant';
 import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
 import { LoggingBatchDto } from '~/workout-entries/http/dto/logging-batch.dto';
 import { RecordsQuery } from '~/workout-entries/http/dto/records.query';
 import { PersonalRecordsResponse } from '~/workout-entries/http/responses/personal-records.response';
 import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
 import { WorkoutHistoryResponse } from '~/workout-entries/http/responses/workout-history.response';
-import { WorkoutAssertionService } from '~/workout-entries/services/workout.assertion.service';
 import { WorkoutService } from '~/workout-entries/services/workout.service';
 
 @ApiTags('Workout logging')
@@ -27,33 +26,26 @@ import { WorkoutService } from '~/workout-entries/services/workout.service';
 })
 @Controller('users/:id')
 export class WorkoutController {
-  constructor(
-    private readonly workouts: WorkoutService,
-    private readonly assertions: WorkoutAssertionService
-  ) {}
+  constructor(private readonly workouts: WorkoutService) {}
 
   @Post('workout-entries')
   @ApiOperation({ summary: 'Log a batch of exercises atomically' })
   @ApiHeader({
-    name: 'Idempotency-Key',
-    required: false,
-    description: 'Retry token scoped to the client.',
-    schema: { type: 'string', maxLength: MAX_IDEMPOTENCY_KEY_LENGTH }
+    name: 'Timezone',
+    required: true,
+    description: 'IANA timezone for the workout calendar date.',
+    schema: { type: 'string', example: 'Asia/Bangkok' }
   })
   @ApiCreatedResponse({ type: WorkoutBatchResponse })
   @ApiConflictResponse({
-    description: 'The retry key was used for a different payload.'
+    description: 'Another workout write is in progress for this user and date.'
   })
   log(
     @Id() id: string,
     @Body() batch: LoggingBatchDto,
-    @Headers('idempotency-key') key?: string
+    @Timezone() timezone: string
   ): Promise<WorkoutBatchResponse> {
-    return this.workouts.log(
-      id,
-      batch.entries,
-      this.assertions.readRetryKey(key)
-    );
+    return this.workouts.log(id, batch, timezone);
   }
 
   @Get('workout-entries')

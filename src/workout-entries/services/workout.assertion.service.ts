@@ -3,28 +3,18 @@ import {
   ConflictException,
   Injectable
 } from '@nestjs/common';
-import { isISO8601, isUUID, maxLength } from 'class-validator';
+import { isISO8601, isUUID } from 'class-validator';
 import { createHash } from 'node:crypto';
-import { isAllowedString } from '~/core/decorators/is-allowed-string.decorator';
-import { MAX_IDEMPOTENCY_KEY_LENGTH } from '~/workout-entries/constants/workout.constant';
 import { HistoryQuery } from '~/workout-entries/http/dto/history.query';
 import { WorkoutCursor } from '~/workout-entries/types/workout-cursor.type';
 
 @Injectable()
 export class WorkoutAssertionService {
-  readRetryKey(key?: string): string | undefined {
-    if (key === undefined) return undefined;
-
-    const trimmed = key.trim();
-    if (
-      !trimmed ||
-      !isAllowedString(trimmed) ||
-      !maxLength(trimmed, MAX_IDEMPOTENCY_KEY_LENGTH)
-    ) {
-      throw new BadRequestException('invalid_idempotency_key');
-    }
-
-    return trimmed;
+  assertDateLock(acquired: boolean): void {
+    if (!acquired)
+      throw new ConflictException(
+        'someone_is_logging_on_this_date_please_try_later'
+      );
   }
 
   cursorScope(userId: string, filters: HistoryQuery): string {
@@ -68,11 +58,5 @@ export class WorkoutAssertionService {
       throw new BadRequestException('invalid_cursor');
     }
     throw new BadRequestException('invalid_cursor');
-  }
-
-  assertRetryMatches(storedHash: string, hash: string): void {
-    if (storedHash !== hash) {
-      throw new ConflictException('idempotency_key_conflict');
-    }
   }
 }

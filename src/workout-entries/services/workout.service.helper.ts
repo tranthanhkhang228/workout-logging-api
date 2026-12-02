@@ -1,36 +1,41 @@
-import { Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
-import { unixTimestampToDate } from '~/core/helpers/timestamp.helper';
-import { LoggingEntryDto } from '~/workout-entries/http/dto/logging-entry.dto';
-import { WorkoutBatchResponse } from '~/workout-entries/http/responses/workout-batch.response';
-import { StoredWorkoutBatch } from '~/workout-entries/types/stored-workout-batch.type';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import dayjs from 'dayjs';
+import Decimal from 'decimal.js';
+import {
+  DATE_FORMAT,
+  MIN_UNIX_TIMESTAMP,
+  MAX_UNIX_TIMESTAMP
+} from '~/core/constants/date.constant';
+import { KILOGRAMS_PER_UNIT } from '~/workout-entries/constants/weight-conversion.constant';
+import { WeightUnitEnum } from '~/workout-entries/enums/weight-unit.enum';
 import { PeriodQuery } from '~/workout-entries/http/dto/period.query';
 import { RecordPeriodResponse } from '~/workout-entries/http/responses/record-period.response';
 import { RecordPeriodResult } from '~/workout-entries/types/record-period-result.type';
 
+// Preserve every digit of a submitted number multiplied by the exact conversion factor.
+const WeightDecimal = Decimal.clone({ precision: 40 });
+
 @Injectable()
 export class WorkoutServiceHelper {
-  hashLogEntries(entries: LoggingEntryDto[]): string {
-    // Keep whole-second submissions compatible with retry keys stored before the API switched from ISO dates.
-    const normalized = entries.map((entry) => ({
-      ...entry,
-      date: unixTimestampToDate(entry.date).toISOString()
-    }));
-    return createHash('sha256')
-      .update(JSON.stringify(normalized))
-      .digest('hex');
+  resolveLogDate(date: string, timezone: string): number {
+    const localDate = dayjs.tz(date, DATE_FORMAT, timezone);
+    const timestamp = localDate.startOf('day').unix();
+
+    if (
+      localDate.format(DATE_FORMAT) !== date ||
+      timestamp < MIN_UNIX_TIMESTAMP ||
+      timestamp > MAX_UNIX_TIMESTAMP
+    ) {
+      throw new BadRequestException('invalid_workout_date');
+    }
+
+    return timestamp;
   }
 
-  readStoredBatch(batch: StoredWorkoutBatch): WorkoutBatchResponse {
-    return {
-      entries: batch.entries.map((entry) => ({
-        ...entry,
-        date:
-          typeof entry.date === 'number'
-            ? entry.date
-            : Math.floor(Date.parse(entry.date) / 1000)
-      }))
-    };
+  weightInKilograms(weight: string, unit: WeightUnitEnum): string {
+    return unit === WeightUnitEnum.Lb
+      ? new WeightDecimal(weight).times(KILOGRAMS_PER_UNIT[unit]).toString()
+      : weight;
   }
 
   recordPeriod(

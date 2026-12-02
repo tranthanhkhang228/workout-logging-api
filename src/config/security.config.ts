@@ -60,7 +60,13 @@ export const getCorsConfig = (): CorsOptions => {
     },
     credentials: false,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Authorization', 'Content-Type', 'Accept', 'Origin'],
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      'Accept',
+      'Origin',
+      'Timezone'
+    ],
     optionsSuccessStatus: 204
   };
 };
