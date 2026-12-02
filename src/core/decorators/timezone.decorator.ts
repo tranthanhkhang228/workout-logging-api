@@ -20,14 +20,14 @@ export const Timezone = createParamDecorator<undefined, string>(
     const zone =
       typeof timezone === 'string' ? getTimezone(timezone.trim()) : null;
     if (typeof zone?.name !== 'string') {
-      throw new BadRequestException({ key: 'invalid_timezone_header' });
+      throw new BadRequestException('invalid_timezone_header');
     }
     const name = zone.aliasOf ?? zone.name;
     try {
       new Intl.DateTimeFormat('en-US', { timeZone: name });
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      throw new BadRequestException({ key: 'invalid_timezone_header' });
+      throw new BadRequestException('invalid_timezone_header');
     }
     return name;
   }

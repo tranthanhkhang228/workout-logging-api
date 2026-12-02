@@ -13,8 +13,7 @@ export const ParamId = (
     paramName,
     new ParseUUIDPipe({
       ...options,
-      exceptionFactory: () =>
-        new BadRequestException({ key: 'id_param_must_be_uuid' })
+      exceptionFactory: () => new BadRequestException('id_param_must_be_uuid')
     })
   );
 

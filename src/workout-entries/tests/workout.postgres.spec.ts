@@ -173,7 +173,11 @@ describePostgres('Workout logging on PostgreSQL', () => {
     async (timezone) => {
       await postWorkout(entriesUrl, timezone)
         .send({ date: logDate, entries: [bench] })
-        .expect(400, { key: 'invalid_timezone_header' });
+        .expect(400, {
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'invalid_timezone_header'
+        });
     }
   );
 

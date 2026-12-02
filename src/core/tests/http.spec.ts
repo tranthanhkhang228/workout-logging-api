@@ -61,14 +61,60 @@ describe('HTTP starter', () => {
       )
       .set('Timezone', 'UTC')
       .send({ date: '12/02/2026', entries: [] })
-      .expect(400);
+      .expect(400, {
+        statusCode: 400,
+        error: 'Bad Request',
+        message: ['entries_must_contain_at_least_1_elements']
+      });
+  });
+
+  it('returns keys and property paths for multiple nested DTO errors', async () => {
+    await request(server)
+      .post(
+        '/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries'
+      )
+      .set('Timezone', 'UTC')
+      .send({
+        date: '12/02/2026',
+        entries: [
+          {
+            exerciseName: 'Bench Press',
+            sets: [
+              { reps: 0, weight: -1, unit: 'kg' },
+              { reps: 8, weight: -2, unit: 'lb' }
+            ]
+          }
+        ]
+      })
+      .expect(400, {
+        statusCode: 400,
+        error: 'Bad Request',
+        messages: [
+          {
+            key: 'reps_must_not_be_less_than_1',
+            property: 'entries.0.sets.0.reps'
+          },
+          {
+            key: 'weight_must_not_be_less_than_0',
+            property: 'entries.0.sets.0.weight'
+          },
+          {
+            key: 'weight_must_not_be_less_than_0',
+            property: 'entries.0.sets.1.weight'
+          }
+        ]
+      });
   });
 
   it('validates userId with the shared ID decorator on all workout routes', async () => {
     const api = '/api/v1/users/client';
     const entries = api + '/workout-entries';
     const records = api + '/personal-records';
-    const error = { key: 'id_param_must_be_uuid' };
+    const error = {
+      statusCode: 400,
+      error: 'Bad Request',
+      message: 'id_param_must_be_uuid'
+    };
     await request(server)
       .post(entries)
       .set('Timezone', 'UTC')
@@ -123,7 +169,11 @@ describe('HTTP starter', () => {
           }
         ]
       })
-      .expect(400, { key: 'invalid_timezone_header' });
+      .expect(400, {
+        statusCode: 400,
+        error: 'Bad Request',
+        message: 'invalid_timezone_header'
+      });
   });
 
   it('returns liveness and Helmet headers', async () => {

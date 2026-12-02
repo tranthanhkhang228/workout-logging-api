@@ -75,6 +75,7 @@ export class WorkoutService {
         manager,
         entries.map(({ id }) => id)
       );
+
       return {
         entries: savedEntries.map((entry) => this.helper.entryResponse(entry))
       };
@@ -87,6 +88,7 @@ export class WorkoutService {
     pagination: CursorPaginationParams
   ): Promise<WorkoutHistoryResponse> {
     const page = await this.entryRepo.history(userId, filters, pagination);
+
     return {
       items: page.items.map((entry) => this.helper.entryResponse(entry)),
       nextCursor: page.nextCursor,
