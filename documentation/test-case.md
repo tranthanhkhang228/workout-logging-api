@@ -174,6 +174,11 @@ two requests return `201`. Step 3 returns an empty page. After release, both
 POSTs return `201` with distinct IDs. The final history response contains
 both IDs.
 
+Match the `X-Request-Id` from the `409` response and a `201` response against
+their JSON request events. Each ID appears in one completion event with
+method `POST`, route `/api/v1/users/:id/workout-entries`, the matching status,
+and a duration in milliseconds.
+
 ```json
 {
   "statusCode": 409,

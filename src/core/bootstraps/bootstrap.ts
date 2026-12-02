@@ -1,3 +1,4 @@
+import { ConsoleLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { useContainer } from 'class-validator';
@@ -13,6 +14,7 @@ import { trimDataConfig } from '~/config/trim-data.config';
 import { validateConfig } from '~/config/validate.config';
 import { SwaggerHelper } from '~/libs/swagger-helper';
 import { APP_REQUEST_JSON_LIMIT } from '~/core/constants/app.constant';
+import { requestLoggingMiddleware } from '~/core/middleware/request-logging.middleware';
 
 declare const module: {
   hot?: { accept(): void; dispose(callback: () => void): void };
@@ -24,7 +26,10 @@ export class Bootstrap {
   async initApp(): Promise<void> {
     this.initTimezone();
 
-    this.app = await NestFactory.create<NestExpressApplication>(AppModule);
+    this.app = await NestFactory.create<NestExpressApplication>(AppModule, {
+      logger: new ConsoleLogger({ json: true })
+    });
+    this.app.use(requestLoggingMiddleware);
     this.app.use(
       helmet({
         contentSecurityPolicy: false,

@@ -17,13 +17,52 @@ original weight and unit and stores a normalized kilogram value for ranking.
 
 ## Project Structure
 
-| Path                                          | Contents                                                                                                 |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [`src/workout-entries/`](src/workout-entries) | Workout controllers, DTOs, responses, services, repositories, entities, migrations, and PostgreSQL tests |
-| [`src/core/`](src/core)                       | Bootstrap, shared decorators, request pipes, helpers, and HTTP tests                                     |
-| [`src/config/`](src/config)                   | Environment, database, request validation, and security configuration                                    |
-| [`src/libs/`](src/libs)                       | Environment parser, Swagger helper, and TypeORM helpers                                                  |
-| [`documentation/`](documentation)             | Schema, pagination, timezone, weight units, and test catalog                                             |
+    .
+    |-- src/
+    |   |-- config/                       -> environment, database, security, and validation setup
+    |   |   `-- tests/                    -> configuration unit tests
+    |   |-- core/                         -> shared application components
+    |   |   |-- bootstraps/               -> NestJS application setup
+    |   |   |-- constants/
+    |   |   |-- decorators/               -> request parameters and validation
+    |   |   |-- entities/                 -> shared TypeORM base entity
+    |   |   |-- helpers/
+    |   |   |-- middleware/               -> request IDs and structured request logging
+    |   |   |-- pipes/                    -> input trimming
+    |   |   |-- responses/                -> shared API response models
+    |   |   |-- tests/                    -> core unit tests and HTTP integration tests
+    |   |   `-- transformers/             -> database timestamp conversion
+    |   |-- libs/                         -> reusable internal packages
+    |   |   |-- env-parser/
+    |   |   |-- swagger-helper/
+    |   |   |-- typeorm-helper/
+    |   |   `-- typeorm-migration/
+    |   |-- workout-entries/              -> workout logging, history, and personal records
+    |   |   |-- constants/
+    |   |   |-- databases/
+    |   |   |   `-- migrations/           -> workout schema migrations
+    |   |   |-- entities/                 -> TypeORM entities
+    |   |   |-- enums/                    -> weight units
+    |   |   |-- http/
+    |   |   |   |-- controllers/          -> REST endpoints
+    |   |   |   |-- dto/                  -> request bodies and query validation
+    |   |   |   `-- responses/            -> API response models
+    |   |   |-- repositories/             -> workout persistence and queries
+    |   |   |-- services/                 -> business logic and unit tests
+    |   |   |-- tests/                    -> PostgreSQL integration tests and benchmark
+    |   |   |-- types/
+    |   |   `-- workout.module.ts
+    |   |-- app.module.ts                 -> application module registration
+    |   |-- health.controller.ts          -> liveness endpoint
+    |   `-- main.ts                       -> application entry point
+    |-- documentation/                    -> schema, pagination, timezones, units, and QA cases
+    |-- docs/                             -> database conventions
+    |-- lint/                             -> custom ESLint rules
+    |-- .husky/                           -> Git hooks
+    |-- .yarnrc.yml                       -> Yarn configuration
+    |-- AI_WORKFLOW.md                    -> AI-assisted development notes
+    |-- compose.yaml                      -> local PostgreSQL service
+    `-- jest.config.cjs                   -> test discovery and coverage thresholds
 
 ## Quick Start
 
@@ -98,6 +137,11 @@ legacy JSON routes are `/api/v1/docs-json` and, outside production,
 `/api/v1/documents-json`.
 Workout routes take a client UUID in `:id` and currently require no
 authentication.
+
+Every completed HTTP request returns an `X-Request-Id` response header.
+The NestJS JSON log includes the same ID, method, matched route template,
+status code, and elapsed time in milliseconds. An unmatched route is logged
+as `null`. Request logs omit raw URLs and workout payloads.
 
 ### Log workouts
 

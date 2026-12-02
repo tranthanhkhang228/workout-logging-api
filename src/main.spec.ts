@@ -38,7 +38,11 @@ describe('application entry point', () => {
 
   it('awaits initialization and starts HTTP before enabling hot reload', async () => {
     const app = startup();
-    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { Logger } =
+      jest.requireActual<typeof import('@nestjs/common')>('@nestjs/common');
+    const log = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
 
     jest.requireActual('~/main');
     await setImmediate();
@@ -56,23 +60,30 @@ describe('application entry point', () => {
       )
     ).toBe(true);
     expect(log).toHaveBeenCalledWith(
-      expect.stringContaining('App started successfully')
+      expect.objectContaining({ event: 'application_started' })
     );
   });
 
-  it('reports startup errors and sets a failing exit code', async () => {
-    const app = startup();
-    const failure = new Error('database unavailable');
-    app.initApp.mockRejectedValue(failure);
-    const log = jest
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
+  it.each([new Error('database unavailable'), 'database unavailable'])(
+    'reports startup failure %s and sets a failing exit code',
+    async (failure) => {
+      const app = startup();
+      app.initApp.mockRejectedValue(failure);
+      const { Logger } =
+        jest.requireActual<typeof import('@nestjs/common')>('@nestjs/common');
+      const log = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
 
-    jest.requireActual('~/main');
-    await setImmediate();
+      jest.requireActual('~/main');
+      await setImmediate();
 
-    expect(log).toHaveBeenCalledWith(failure);
-    expect(process.exitCode).toBe(1);
-    expect(app.start).not.toHaveBeenCalled();
-  });
+      expect(log).toHaveBeenCalledWith(
+        { event: 'application_start_failed', error: 'database unavailable' },
+        expect.any(String)
+      );
+      expect(process.exitCode).toBe(1);
+      expect(app.start).not.toHaveBeenCalled();
+    }
+  );
 });

@@ -1,4 +1,5 @@
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
+import { REQUEST_ID_HEADER } from '~/core/constants/app.constant';
 import { env } from './env.config';
 
 const normalizeOrigin = (origin: string): string => {
@@ -67,6 +68,7 @@ export const getCorsConfig = (): CorsOptions => {
       'Origin',
       'Timezone'
     ],
+    exposedHeaders: [REQUEST_ID_HEADER],
     optionsSuccessStatus: 204
   };
 };

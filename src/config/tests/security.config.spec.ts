@@ -46,6 +46,11 @@ describe('security.config', () => {
     expect(getCorsConfig().allowedHeaders).toContain('Timezone');
   });
 
+  it('exposes the request ID header to permitted browser origins', () => {
+    const { getCorsConfig } = loadSecurityConfig('http://localhost:3000');
+    expect(getCorsConfig().exposedHeaders).toContain('X-Request-Id');
+  });
+
   it('allows an exact origin match', async () => {
     await expect(
       resolveOrigin('http://localhost:3000', 'http://localhost:3000')

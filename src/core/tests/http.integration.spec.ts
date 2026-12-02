@@ -1,4 +1,5 @@
 import { MAX_BATCH_SIZE } from '~/workout-entries/constants/workout.constant';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -26,7 +27,9 @@ describe('HTTP API contracts', () => {
         getRepository: jest.fn().mockReturnValue({})
       })
       .compile();
-    app = module.createNestApplication<NestExpressApplication>();
+    app = module.createNestApplication<NestExpressApplication>({
+      logger: false
+    });
     const factory = jest.spyOn(NestFactory, 'create').mockResolvedValue(app);
     try {
       const bootstrap = new Bootstrap();
@@ -54,18 +57,36 @@ describe('HTTP API contracts', () => {
     await app?.close();
   });
 
-  it('rejects an empty workout batch', async () => {
-    await request(server)
+  afterEach(() => jest.restoreAllMocks());
+
+  it('rejects and logs an empty workout batch with its request ID', async () => {
+    const log = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+    const response = await request(server)
       .post(
         '/api/v1/users/01943ea5-07a0-7000-8000-000000000001/workout-entries'
       )
       .set('Timezone', 'UTC')
       .send({ date: '12/02/2026', entries: [] })
+      .expect('X-Request-Id', /^[\da-f-]{36}$/i)
       .expect(400, {
         statusCode: 400,
         error: 'Bad Request',
         message: ['entries_must_contain_at_least_1_elements']
       });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0][0]).toMatchObject({
+      event: 'request_completed',
+      requestId: response.get('X-Request-Id'),
+      method: 'POST',
+      route: '/api/v1/users/:id/workout-entries',
+      statusCode: 400
+    });
+    expect(log.mock.calls[0][0]).toHaveProperty(
+      'durationMs',
+      expect.any(Number)
+    );
   });
 
   it('returns keys and property paths for multiple nested DTO errors', async () => {

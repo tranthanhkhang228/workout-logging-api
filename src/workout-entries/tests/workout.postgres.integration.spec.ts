@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
@@ -11,6 +12,7 @@ import { AppModule } from '~/app.module';
 import { getDatabaseConfig } from '~/config/database.config';
 import { trimDataConfig } from '~/config/trim-data.config';
 import { validateConfig } from '~/config/validate.config';
+import { requestLoggingMiddleware } from '~/core/middleware/request-logging.middleware';
 import {
   MAX_BATCH_SIZE,
   MAX_SET_COUNT
@@ -104,6 +106,7 @@ describePostgres('Workout API on PostgreSQL', () => {
     app = module.createNestApplication<NestExpressApplication>({
       logger: false
     });
+    app.use(requestLoggingMiddleware);
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(trimDataConfig, validateConfig);
     await app.init();
@@ -306,6 +309,9 @@ describePostgres('Workout API on PostgreSQL', () => {
     const runner = database.createQueryRunner();
     await runner.connect();
     await runner.startTransaction();
+    const requestLog = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
     try {
       await runner.query(
         `SELECT pg_advisory_xact_lock(
@@ -313,16 +319,33 @@ describePostgres('Workout API on PostgreSQL', () => {
         )`,
         [userId, day]
       );
-      await postWorkout(entriesUrl)
+      const conflict = await postWorkout(entriesUrl)
         .send({ date: logDate, entries: [bench] })
+        .expect('X-Request-Id', /^[\da-f-]{36}$/i)
         .expect(409, {
           statusCode: 409,
           error: 'Conflict',
           message: 'someone_is_logging_on_this_date_please_try_later'
         });
-      await postWorkout(entriesUrl)
+      const success = await postWorkout(entriesUrl)
         .send({ date: '12/03/2026', entries: [bench] })
+        .expect('X-Request-Id', /^[\da-f-]{36}$/i)
         .expect(201);
+      expect(requestLog).toHaveBeenCalledTimes(2);
+      expect(conflict.get('X-Request-Id')).not.toBe(
+        success.get('X-Request-Id')
+      );
+      for (const [index, response] of [conflict, success].entries()) {
+        const event: unknown = requestLog.mock.calls[index][0];
+        expect(event).toMatchObject({
+          event: 'request_completed',
+          requestId: response.get('X-Request-Id'),
+          method: 'POST',
+          route: '/api/v1/users/:id/workout-entries',
+          statusCode: response.status
+        });
+        expect(event).toHaveProperty('durationMs', expect.any(Number));
+      }
       const otherUser =
         '/api/v1/users/01943ea5-07a0-7000-8000-000000000009/workout-entries';
       await postWorkout(otherUser)
@@ -334,6 +357,7 @@ describePostgres('Workout API on PostgreSQL', () => {
         .expect(200);
       expect((history.body as WorkoutHistoryResponse).items).toEqual([]);
     } finally {
+      requestLog.mockRestore();
       await runner.rollbackTransaction();
       await runner.release();
     }
