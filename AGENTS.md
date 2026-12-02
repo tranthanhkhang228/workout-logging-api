@@ -23,7 +23,7 @@ yarn format:check
 yarn spell
 
 yarn test
-yarn test src/core/tests/http.spec.ts
+yarn test src/core/tests/http.integration.spec.ts
 yarn test -t "name of test"
 
 yarn migration:create src/database/migrations/Example

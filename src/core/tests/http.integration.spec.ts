@@ -10,7 +10,7 @@ import { AppModule } from '~/app.module';
 import { Bootstrap } from '~/core/bootstraps/bootstrap';
 import { SwaggerHelper } from '~/libs/swagger-helper';
 
-describe('HTTP starter', () => {
+describe('HTTP API contracts', () => {
   let app: NestExpressApplication;
   let server: Server;
 

@@ -88,4 +88,60 @@ describe('BaseRepository', () => {
     await expect(result).rejects.toBeInstanceOf(NotFoundException);
     await expect(result).rejects.toThrow('workout_set_not_found');
   });
+
+  it('returns entities found by options or criteria', async (): Promise<void> => {
+    const entry = { id: 'entry-1' };
+    const findOne = jest.fn().mockResolvedValue(entry);
+    const findOneBy = jest.fn().mockResolvedValue(entry);
+    const { repository } = createRepository({ findOne, findOneBy });
+    const criteria = [{ id: 'entry-1' }, { id: 'entry-2' }];
+    const options = { where: { id: 'entry-1' } };
+
+    await expect(repository.findOneOrFail(options)).resolves.toBe(entry);
+    await expect(repository.findOneByOrFail(criteria)).resolves.toBe(entry);
+    expect(findOne).toHaveBeenCalledWith(options);
+    expect(findOneBy).toHaveBeenCalledWith(criteria);
+  });
+
+  it('passes query options to existence and count checks', async (): Promise<void> => {
+    const exists = jest.fn().mockResolvedValue(false);
+    const count = jest.fn().mockResolvedValue(3);
+    const { repository } = createRepository({ exists, count });
+    const options = { where: { id: 'entry-1' } };
+
+    await expect(repository.exists(options)).resolves.toBe(false);
+    await expect(repository.count(options)).resolves.toBe(3);
+    expect(exists).toHaveBeenCalledWith(options);
+    expect(count).toHaveBeenCalledWith(options);
+  });
+
+  it('passes the criteria and changed fields to TypeORM updates', async (): Promise<void> => {
+    const result = { affected: 2 };
+    const update = jest.fn().mockResolvedValue(result);
+    const { repository } = createRepository({ update });
+    const ids = ['entry-1', 'entry-2'];
+    const changes = { id: 'entry-3' };
+
+    await expect(repository.update(ids, changes)).resolves.toBe(result);
+    expect(update).toHaveBeenCalledWith(ids, changes);
+  });
+
+  it('saves an array in one operation and returns all persisted entries', async (): Promise<void> => {
+    const entries = [{ id: 'entry-1' }, { id: 'entry-2' }];
+    const save = jest.fn().mockResolvedValue(entries);
+    const { repository } = createRepository({ save });
+
+    await expect(repository.save(entries)).resolves.toEqual(entries);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(entries);
+  });
+
+  it('derives the application error key when the entity is registered by name', async (): Promise<void> => {
+    const findOneBy = jest.fn().mockResolvedValue(null);
+    const { repository } = createRepository({ findOneBy });
+
+    await expect(repository.findByIdOrFail('missing')).rejects.toThrow(
+      'workout_entry_not_found'
+    );
+  });
 });

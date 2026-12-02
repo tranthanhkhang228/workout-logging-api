@@ -37,7 +37,7 @@ const bench = {
   ]
 };
 
-describePostgres('Workout logging on PostgreSQL', () => {
+describePostgres('Workout API on PostgreSQL', () => {
   jest.setTimeout(60_000);
 
   let admin: DataSource;
@@ -742,6 +742,46 @@ describePostgres('Workout logging on PostgreSQL', () => {
           message: 'no_personal_records_found'
         }
       });
+  });
+
+  it('ranks zero weights and breaks exact set ties by entry ID and position', async () => {
+    const exerciseName = 'Unloaded Squat';
+    const response = await postWorkout(entriesUrl)
+      .send({
+        date: logDate,
+        entries: [
+          {
+            exerciseName,
+            sets: [
+              { reps: 6, weight: 0, unit: 'st' },
+              { reps: 12, weight: 0, unit: 'kg' }
+            ]
+          },
+          { exerciseName, sets: [{ reps: 15, weight: 0, unit: 'lb' }] }
+        ]
+      })
+      .expect(201);
+    const [first] = (response.body as WorkoutBatchResponse).entries;
+    const winner = {
+      value: 0,
+      weight: 0,
+      reps: 6,
+      date: day,
+      entryId: first.id
+    };
+
+    const records = await request(server)
+      .get(recordsUrl)
+      .query({ exerciseName, from: day, to: day + 1, unit: 'st' })
+      .expect(200);
+    expect(records.body).toMatchObject({
+      unit: 'st',
+      primary: {
+        heaviestSet: winner,
+        highestVolumeSet: winner,
+        bestEstimatedOneRepMax: winner
+      }
+    });
   });
 
   const benchmark =

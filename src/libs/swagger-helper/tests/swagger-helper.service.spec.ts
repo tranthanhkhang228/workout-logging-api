@@ -1,11 +1,14 @@
+import { Logger } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
 import {
   OpenAPIObject,
   SecurityRequirementObject
 } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
+import { ApiPermissions } from '~/libs/swagger-helper/decorators/api-permissions.decorator';
 import { ApiPublic } from '~/libs/swagger-helper/decorators/api-public.decorator';
 import { SwaggerHelper } from '~/libs/swagger-helper/services/swagger-helper.service';
+import { OperationWithPermissions } from '~/libs/swagger-helper/services/swagger-helper.utils';
 import { SwaggerInitialization } from '~/libs/swagger-helper/types/swagger-initialization.type';
 
 class ExampleController {
@@ -15,10 +18,12 @@ class ExampleController {
   }
 
   @ApiPublic()
+  @ApiPermissions(['workout:read'])
   firstPublic(): string {
     return 'first';
   }
 
+  @ApiPermissions(['workout:write'])
   privateOperation(): string {
     return 'private';
   }
@@ -46,10 +51,14 @@ const createDocument = (
 
 const createHelper = (
   document: OpenAPIObject,
-  options: Partial<SwaggerInitialization> = {}
+  options: Partial<SwaggerInitialization> = {},
+  registerRoute = jest.fn()
 ): SwaggerHelper => {
   jest.spyOn(SwaggerModule, 'createDocument').mockReturnValue(document);
   const app = {
+    getHttpAdapter: (): unknown => ({
+      getInstance: (): unknown => ({ get: registerRoute })
+    }),
     container: {
       getModules: () =>
         new Map([
@@ -242,4 +251,169 @@ describe('SwaggerHelper document transformations', () => {
 
     expect(result.paths).toEqual({});
   });
+
+  it('passes custom schemes and requirements to the OpenAPI builder without adding bearer auth', (): void => {
+    const createOpenApiDocument = jest.spyOn(SwaggerModule, 'createDocument');
+    createHelper(createDocument(), {
+      addBearerAuth: false,
+      securities: [
+        {
+          name: 'tenant',
+          options: { type: 'apiKey', in: 'header', name: 'X-Tenant' }
+        }
+      ],
+      securityRequirements: [{ name: 'tenant' }]
+    }).getPublicDocument();
+
+    expect(createOpenApiDocument).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        info: {
+          title: 'Test',
+          description: 'Test documentation',
+          version: '1.0',
+          contact: {}
+        },
+        components: {
+          securitySchemes: {
+            tenant: { type: 'apiKey', in: 'header', name: 'X-Tenant' }
+          }
+        },
+        security: [{ tenant: [] }]
+      })
+    );
+  });
+
+  it('retains request and response schemas along with recursively referenced dependencies', (): void => {
+    const document = createDocument();
+    const schemaRef = (name: string): { $ref: string } => ({
+      $ref: `#/components/schemas/${name}`
+    });
+    const schemas = {
+      WorkoutInput: { properties: { set: schemaRef('WorkoutSet') } },
+      WorkoutOutput: { properties: { set: schemaRef('WorkoutSet') } },
+      WorkoutSet: {
+        allOf: [
+          schemaRef('WorkoutInput'),
+          schemaRef('Measurement'),
+          schemaRef('Absent')
+        ]
+      },
+      Measurement: { type: 'number' },
+      PrivateOutput: { type: 'string' }
+    };
+    document.components = { schemas };
+    document.paths['/public'] = {
+      post: {
+        operationId: 'ExampleController_firstPublic',
+        requestBody: {
+          content: {
+            'application/json': { schema: schemaRef('WorkoutInput') }
+          }
+        },
+        responses: { '201': { description: 'Created' } }
+      }
+    };
+    document.paths['/public-response'] = {
+      get: {
+        operationId: 'ExampleController_secondPublic',
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: schemaRef('WorkoutOutput') }
+            }
+          },
+          '400': { $ref: '#/components/responses/BadRequest' }
+        }
+      }
+    };
+    document.paths['/private'] = {
+      get: {
+        operationId: 'ExampleController_privateOperation',
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: schemaRef('PrivateOutput') }
+            }
+          }
+        }
+      }
+    };
+
+    expect(
+      createHelper(document).getPublicDocument().components?.schemas
+    ).toEqual({
+      WorkoutInput: schemas.WorkoutInput,
+      WorkoutOutput: schemas.WorkoutOutput,
+      WorkoutSet: schemas.WorkoutSet,
+      Measurement: schemas.Measurement
+    });
+  });
+
+  it('appends permissions to matching private operations and preserves other operations', (): void => {
+    const document = createDocument();
+    const annotated: OperationWithPermissions = {
+      operationId: 'ExampleController_firstPublic',
+      responses: {},
+      'x-permissions': ['tenant:read']
+    };
+    const privateOperation: OperationWithPermissions = {
+      operationId: 'ExampleController_privateOperation',
+      responses: {}
+    };
+    const unannotated: OperationWithPermissions = {
+      operationId: 'ExampleController_secondPublic',
+      responses: {}
+    };
+    document.paths['/public'] = { get: annotated, post: unannotated };
+    document.paths['/private'] = { post: privateOperation };
+
+    createHelper(document).buildPrivateDocuments();
+
+    expect(annotated['x-permissions']).toEqual(['tenant:read', 'workout:read']);
+    expect(privateOperation['x-permissions']).toEqual(['workout:write']);
+    expect(unannotated).not.toHaveProperty('x-permissions');
+  });
+
+  it.each([
+    {
+      options: {},
+      paths: [
+        '/docs/openapi.json',
+        '/docs-json',
+        '/docs',
+        '/documents/openapi.json',
+        '/documents-json',
+        '/documents'
+      ]
+    },
+    {
+      options: { appPrefix: 'api/v1', disablePrivateDocument: true },
+      paths: ['/api/v1/docs/openapi.json', '/api/v1/docs-json', '/api/v1/docs']
+    },
+    {
+      options: { appPrefix: 'api/v1' },
+      paths: [
+        '/api/v1/docs/openapi.json',
+        '/api/v1/docs-json',
+        '/api/v1/docs',
+        '/api/v1/documents/openapi.json',
+        '/api/v1/documents-json',
+        '/api/v1/documents'
+      ]
+    }
+  ])(
+    'registers the enabled document routes for $options',
+    ({ options, paths }): void => {
+      jest.spyOn(Logger.prototype, 'log').mockImplementation((): void => {});
+      const registerRoute = jest.fn();
+      createHelper(createDocument(), options, registerRoute).buildDocuments();
+
+      expect(registerRoute.mock.calls.map(([path]: [string]) => path)).toEqual(
+        paths
+      );
+    }
+  );
 });
